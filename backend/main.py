@@ -1,0 +1,211 @@
+"""
+Main FastAPI application entry point.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+from pathlib import Path
+from typing import Dict, Any, Union
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, WebSocket
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+import uvicorn
+import uuid
+
+from backend.api.websocket_manager import ConnectionManager
+from backend.api.websocket_handler import WebSocketHandler
+from backend.data.openaip_loader import OpenAIPLoader
+from backend.data.trajectory_loader import TrajectoryLoader
+from backend.utils.config import load_config
+
+# Setup logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+# Global config variable (will be set in main())
+config: Dict[str, Any] = {}
+
+# Load config at module level for uvicorn reload compatibility
+import sys
+if '--config' in sys.argv or '-c' in sys.argv:
+    try:
+        idx = sys.argv.index('--config') if '--config' in sys.argv else sys.argv.index('-c')
+        config_path = sys.argv[idx + 1]
+    except (IndexError, ValueError):
+        config_path = 'configurations/config.yaml'
+else:
+    config_path = 'configurations/config.yaml'
+
+try:
+    config = load_config(config_path)
+except FileNotFoundError:
+    logger.warning(f"Config file not found: {config_path}, using empty config")
+    config = {}
+
+# Global components (will be initialized in lifespan)
+connection_manager: ConnectionManager = None
+openaip_loader: OpenAIPLoader = None
+trajectory_loader: TrajectoryLoader = None
+ws_handler: WebSocketHandler = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan events."""
+    global connection_manager, openaip_loader, trajectory_loader, ws_handler
+    
+    # Initialize components
+    connection_manager = ConnectionManager()
+    openaip_loader = OpenAIPLoader(
+        config['openaip']['cache_dir'],
+        airspace_name_filter=config['openaip'].get('airspace_name_filter', []),
+        reporting_point_airport_filter=config['openaip'].get('reporting_point_airport_filter', [])
+    )
+    trajectory_loader = TrajectoryLoader(
+        config['trajectories']['data_dir'],
+        config['trajectories'].get('columns')
+    )
+    ws_handler = WebSocketHandler(
+        connection_manager,
+        openaip_loader,
+        trajectory_loader,
+        config
+    )
+    
+    # Startup
+    logger.info("="*50)
+    logger.info("Airspace Visualizer API Starting")
+    logger.info("="*50)
+    logger.info(f"OpenAIP cache: {config['openaip']['cache_dir']}")
+    logger.info(f"Countries: {config['openaip']['countries']}")
+    logger.info(f"Trajectory data: {config['trajectories']['data_dir']}")
+    
+    # Check if OpenAIP data exists
+    available_countries = openaip_loader.get_available_countries()
+    if available_countries:
+        logger.info(f"Available OpenAIP data: {available_countries}")
+    else:
+        logger.warning("No OpenAIP data found. Run: python scripts/download_openaip.py")
+    
+    logger.info("="*50)
+    
+    yield
+    
+    # Shutdown
+    logger.info("Shutting down Airspace Visualizer API")
+
+
+# Initialize FastAPI app with lifespan
+app = FastAPI(
+    title="Airspace Visualizer API",
+    description="WebSocket API for real-time airspace and trajectory visualization",
+    version="0.1.0",
+    lifespan=lifespan
+)
+
+# Mount frontend static files
+frontend_path = Path(__file__).parent.parent / "frontend"
+if frontend_path.exists():
+    app.mount("/static", StaticFiles(directory=str(frontend_path)), name="static")
+
+
+@app.get("/", response_model=None)
+async def root():
+    """Serve the main frontend application."""
+    index_file = frontend_path / "index.html"
+    if index_file.exists():
+        return FileResponse(index_file)
+    return {"message": "Airspace Visualizer API", "status": "running", "version": "0.1.0"}
+
+
+@app.get("/api/health")
+async def health_check() -> Dict[str, Any]:
+    """Health check endpoint."""
+    return {
+        "status": "healthy",
+        "active_connections": connection_manager.get_connection_count(),
+        "config": {
+            "countries": config['openaip']['countries'],
+            "trajectory_dir": config['trajectories']['data_dir']
+        }
+    }
+
+
+@app.get("/api/info")
+async def get_info() -> Dict[str, Any]:
+    """Get API information."""
+    available_countries = openaip_loader.get_available_countries()
+    available_trajectories = trajectory_loader.list_available_files()
+    
+    return {
+        "version": "0.1.0",
+        "websocket_url": "/ws",
+        "available_countries": available_countries,
+        "available_trajectories": [str(f.name) for f in available_trajectories],
+        "active_connections": connection_manager.get_connection_count()
+    }
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket) -> None:
+    """
+    WebSocket endpoint for real-time communication.
+    
+    Supported message types:
+    - load_trajectory: Load trajectory from parquet file
+    - start_playback: Start trajectory playback
+    - stop_playback: Stop trajectory playback
+    - send_position: Send individual aircraft position
+    - list_trajectories: List available trajectory files
+    """
+    client_id = str(uuid.uuid4())
+    await ws_handler.handle_connection(websocket, client_id)
+
+
+def main() -> None:
+    """Run the application."""
+    global config
+    
+    # Parse command line arguments
+    parser = argparse.ArgumentParser(description='Airspace Visualizer Backend Server')
+    parser.add_argument(
+        '--config',
+        '-c',
+        type=str,
+        default='configurations/config.yaml',
+        help='Path to configuration file (default: configurations/config.yaml)'
+    )
+    args = parser.parse_args()
+    
+    # Load configuration
+    try:
+        config = load_config(args.config)
+        logger.info(f"Loaded configuration from: {args.config}")
+    except FileNotFoundError as e:
+        logger.error(f"Configuration file not found: {args.config}")
+        logger.error("Please create a configuration file or specify a valid path with --config")
+        return
+    
+    host = config['server']['host']
+    port = config['server']['port']
+    debug = config['server'].get('debug', False)
+    
+    logger.info(f"Starting server on {host}:{port}")
+    
+    uvicorn.run(
+        "backend.main:app",
+        host=host,
+        port=port,
+        reload=debug,
+        log_level="info"
+    )
+
+
+if __name__ == "__main__":
+    main()

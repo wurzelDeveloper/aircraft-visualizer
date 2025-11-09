@@ -1,0 +1,253 @@
+"""
+Trajectory data loader for Parquet files.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import List, Optional, Dict, Any, Union
+import pandas as pd
+import numpy as np
+from backend.models import AircraftPosition, TrajectorySegment
+
+logger = logging.getLogger(__name__)
+
+
+class TrajectoryLoader:
+    """Loads and processes trajectory data from Parquet files."""
+    
+    def __init__(self, data_dir: Union[str, Path], column_mapping: Optional[Dict[str, str]] = None) -> None:
+        """
+        Initialize trajectory loader.
+        
+        Args:
+            data_dir: Directory containing parquet files
+            column_mapping: Optional mapping of standard column names to actual column names
+        """
+        self.data_dir = Path(data_dir)
+        self.column_mapping = column_mapping or {}
+        
+        if not self.data_dir.exists():
+            logger.warning(f"Trajectory data directory does not exist: {self.data_dir}")
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+    
+    def load_parquet(self, file_path: Union[str, Path]) -> pd.DataFrame:
+        """
+        Load a parquet file.
+        
+        Args:
+            file_path: Path to parquet file
+            
+        Returns:
+            DataFrame with trajectory data
+        """
+        file_path = Path(file_path)
+        
+        if not file_path.is_absolute():
+            file_path = self.data_dir / file_path
+        
+        if not file_path.exists():
+            raise FileNotFoundError(f"Parquet file not found: {file_path}")
+        
+        logger.info(f"Loading trajectory data from {file_path}")
+        df = pd.read_parquet(file_path)
+        
+        logger.info(f"Loaded {len(df)} trajectory points for {df['icao24'].nunique()} aircraft")
+        
+        return df
+    
+    def get_trajectories_by_aircraft(
+        self, 
+        df: pd.DataFrame, 
+        icao24: Optional[str] = None
+    ) -> Dict[str, TrajectorySegment]:
+        """
+        Group trajectory data by aircraft.
+        
+        Args:
+            df: DataFrame with trajectory data
+            icao24: Optional specific aircraft to filter
+            
+        Returns:
+            Dictionary mapping icao24 to TrajectorySegment
+        """
+        if icao24:
+            df = df[df['icao24'] == icao24]
+        
+        trajectories = {}
+        
+        for aircraft_id, group in df.groupby('icao24'):
+            # Sort by timestamp
+            group = group.sort_values('timestamp')
+            
+            # Convert to list of AircraftPosition
+            positions = []
+            for _, row in group.iterrows():
+                try:
+                    # Convert timestamp to Unix timestamp (float)
+                    ts = row['timestamp']
+                    if hasattr(ts, 'timestamp'):
+                        # It's a pandas Timestamp object
+                        timestamp_float = ts.timestamp()
+                    else:
+                        # It's already numeric
+                        timestamp_float = float(ts)
+                    
+                    position = AircraftPosition(
+                        timestamp=timestamp_float,
+                        icao24=str(row['icao24']),
+                        latitude=float(row['latitude']),
+                        longitude=float(row['longitude']),
+                        altitude=float(row['altitude']) if pd.notna(row['altitude']) else None,
+                        geoaltitude=float(row['geoaltitude']) if pd.notna(row['geoaltitude']) else None,
+                        groundspeed=float(row['groundspeed']) if pd.notna(row['groundspeed']) else None,
+                        track=float(row['track']) if pd.notna(row['track']) else None,
+                        vertical_rate=float(row['vertical_rate']) if pd.notna(row['vertical_rate']) else None,
+                        callsign=str(row['callsign']).strip() if pd.notna(row['callsign']) else None,
+                        onground=bool(row['onground']) if 'onground' in row and pd.notna(row['onground']) else None,
+                        alert=bool(row['alert']) if 'alert' in row and pd.notna(row['alert']) else None,
+                        spi=bool(row['spi']) if 'spi' in row and pd.notna(row['spi']) else None,
+                        squawk=str(row['squawk']) if 'squawk' in row and pd.notna(row['squawk']) else None
+                    )
+                    positions.append(position)
+                except Exception as e:
+                    logger.debug(f"Skipping position due to error: {e}")
+                    continue
+            
+            if positions:
+                trajectory = TrajectorySegment(
+                    icao24=str(aircraft_id),
+                    callsign=positions[0].callsign,
+                    positions=positions,
+                    start_time=positions[0].timestamp,
+                    end_time=positions[-1].timestamp
+                )
+                trajectories[str(aircraft_id)] = trajectory
+        
+        logger.info(f"Created {len(trajectories)} trajectory segments")
+        return trajectories
+    
+    def filter_by_time_range(
+        self, 
+        df: pd.DataFrame, 
+        start_time: float, 
+        end_time: float
+    ) -> pd.DataFrame:
+        """
+        Filter trajectory data by time range.
+        
+        Args:
+            df: DataFrame with trajectory data (timestamp should already be numeric)
+            start_time: Start timestamp
+            end_time: End timestamp
+            
+        Returns:
+            Filtered DataFrame
+        """
+        # Ensure timestamp column is numeric (handle potential object/string types)
+        if df['timestamp'].dtype == 'object':
+            df = df.copy()
+            df['timestamp'] = pd.to_numeric(df['timestamp'], errors='coerce')
+        
+        # Filter by timestamp range
+        mask = (df['timestamp'] >= start_time) & (df['timestamp'] <= end_time)
+        return df[mask]
+    
+    def filter_by_bounding_box(
+        self, 
+        df: pd.DataFrame,
+        min_lat: float,
+        max_lat: float,
+        min_lon: float,
+        max_lon: float
+    ) -> pd.DataFrame:
+        """
+        Filter trajectory data by geographic bounding box.
+        
+        Args:
+            df: DataFrame with trajectory data
+            min_lat: Minimum latitude
+            max_lat: Maximum latitude
+            min_lon: Minimum longitude
+            max_lon: Maximum longitude
+            
+        Returns:
+            Filtered DataFrame
+        """
+        return df[
+            (df['latitude'] >= min_lat) &
+            (df['latitude'] <= max_lat) &
+            (df['longitude'] >= min_lon) &
+            (df['longitude'] <= max_lon)
+        ]
+    
+    def interpolate_trajectory(
+        self, 
+        trajectory: TrajectorySegment, 
+        interval_seconds: float = 1.0
+    ) -> TrajectorySegment:
+        """
+        Interpolate trajectory to regular time intervals.
+        
+        Args:
+            trajectory: TrajectorySegment to interpolate
+            interval_seconds: Time interval between interpolated points
+            
+        Returns:
+            New TrajectorySegment with interpolated positions
+        """
+        if len(trajectory.positions) < 2:
+            return trajectory
+        
+        # Create DataFrame from positions
+        data = [pos.model_dump() for pos in trajectory.positions]
+        df = pd.DataFrame(data)
+        df = df.sort_values('timestamp')
+        
+        # Create new time index
+        start_time = df['timestamp'].min()
+        end_time = df['timestamp'].max()
+        new_times = np.arange(start_time, end_time, interval_seconds)
+        
+        # Interpolate numeric columns
+        numeric_cols = ['latitude', 'longitude', 'altitude', 'geoaltitude', 
+                       'groundspeed', 'track', 'vertical_rate']
+        
+        interpolated_data = {'timestamp': new_times}
+        
+        for col in numeric_cols:
+            if col in df.columns:
+                interpolated_data[col] = np.interp(
+                    new_times, 
+                    df['timestamp'], 
+                    df[col].fillna(method='ffill').fillna(method='bfill')
+                )
+        
+        # Forward-fill string columns
+        interpolated_data['icao24'] = trajectory.icao24
+        interpolated_data['callsign'] = trajectory.callsign
+        
+        # Create new positions
+        new_positions = []
+        for i in range(len(new_times)):
+            pos_data = {col: interpolated_data[col][i] if isinstance(interpolated_data[col], np.ndarray) 
+                       else interpolated_data[col] for col in interpolated_data}
+            new_positions.append(AircraftPosition(**pos_data))
+        
+        return TrajectorySegment(
+            icao24=trajectory.icao24,
+            callsign=trajectory.callsign,
+            positions=new_positions,
+            start_time=new_times[0],
+            end_time=new_times[-1]
+        )
+    
+    def list_available_files(self) -> List[Path]:
+        """
+        List all available parquet files in the data directory.
+        
+        Returns:
+            List of parquet file paths
+        """
+        return list(self.data_dir.glob("*.parquet"))

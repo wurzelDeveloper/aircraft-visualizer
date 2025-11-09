@@ -1,0 +1,90 @@
+# Airspace Visualizer Configuration Example
+# Copy this file to config.yaml and fill in your API keys
+
+# Server settings
+server:
+  host: "0.0.0.0"
+  port: 8000
+  debug: true
+
+# Cesium settings
+cesium:
+  # Get your free token at https://ion.cesium.com/
+  token: "YOUR_CESIUM_TOKEN_HERE"
+  
+  # Enable dark mode by default (uses CartoDB Dark Matter tiles)
+  dark_mode: true
+
+# OpenAIP data settings
+openaip:
+  # API key from https://www.openaip.net/
+  # Sign up for free at: https://www.openaip.net/users/clients
+  api_key: "YOUR_OPENAIP_API_KEY_HERE"
+  
+  # Countries to download (ISO 3166-1 alpha-2 codes)
+  # Examples: de, at, ch, fr, gb, us, etc.
+  countries:
+    - "de"  # Germany
+  
+  # Cache directory for downloaded data
+  cache_dir: "data/cache/openaip"
+  
+  # How often to check for data updates (in days)
+  update_interval_days: 7
+  
+  # Filter airspaces by name (optional)
+  # If specified, only airspaces whose names contain one of these strings will be displayed
+  # Leave empty or comment out to show all airspaces
+  # Examples:
+  #   - "EDDF"     # Show only Frankfurt airspaces
+  #   - "BERLIN"   # Show only Berlin airspaces
+  #   - "CTR"      # Show all control zones
+  airspace_name_filter: []
+  
+  # Filter reporting points by airport ICAO codes (optional)
+  # If specified, only reporting points associated with these airports will be displayed
+  # Leave empty or comment out to show all reporting points
+  # Examples:
+  #   - "EDDH"     # Show only Hamburg airport reporting points
+  #   - ["EDDF", "EDDH"]     # Show only Frankfurt and Hamburg airport reporting points
+  reporting_point_airport_filter: []
+
+# Trajectory data settings
+trajectories:
+  # Directory containing trajectory parquet files
+  data_dir: "data/trajectories"
+  
+  # Default playback speed (1.0 = real-time, 2.0 = 2x speed)
+  default_speed: 1.0
+
+# Visualization settings
+visualization:
+  # Default camera position (longitude, latitude, height in meters)
+  default_camera:
+    longitude: 9.5
+    latitude: 52.5
+    height: 500000
+  
+  # Airspace visualization
+  airspaces:
+    fill_opacity: 0.15
+    outline_width: 2
+  
+  # Aircraft settings
+  aircraft:
+    # Minimum altitude to display (in meters, set to 0 to show all)
+    min_altitude: 0
+    
+    # Maximum age of position update before removing aircraft (in seconds)
+    max_age: 300
+
+# RabbitMQ integration (optional)
+rabbitmq:
+  enabled: false
+  host: "localhost"
+  port: 5672
+  username: "guest"
+  password: "guest"
+  exchange: "aircraft_positions"
+  queue: "visualizer_queue"
+  routing_key: "positions.*"

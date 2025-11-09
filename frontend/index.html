@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Airspace Visualizer</title>
+    
+    <!-- Cesium CSS -->
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.121/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+    
+    <!-- Cesium JS -->
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.121/Build/Cesium/Cesium.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Cesium Container -->
+        <div id="cesiumContainer"></div>
+        
+        <!-- Control Panel -->
+        <div id="controlPanel" class="panel">
+            <div class="panel-header">
+                <h2>Airspace Visualizer</h2>
+            </div>
+            
+            <div class="panel-content">>
+                <!-- Connection Status -->
+                <div class="section">
+                    <h3>Connection</h3>
+                    <div class="status-indicator">
+                        <span id="connectionStatus" class="status-dot disconnected"></span>
+                        <span id="connectionText">Disconnected</span>
+                    </div>
+                </div>
+                
+                <!-- Airspace Layers -->
+                <div class="section">
+                    <h3>Airspace Layers</h3>
+                    <div class="checkbox-group">
+                        <label>
+                            <input type="checkbox" id="showAirports" checked>
+                            <span>Airports</span>
+                            <span id="airportCount" class="count">0</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="showAirspaces" checked>
+                            <span>Airspaces</span>
+                            <span id="airspaceCount" class="count">0</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="showNavaids" checked>
+                            <span>Navaids</span>
+                            <span id="navaidCount" class="count">0</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="showReportingPoints" checked>
+                            <span>Reporting Points</span>
+                            <span id="reportingPointCount" class="count">0</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Map Display -->
+                <div class="section">
+                    <h3>Map Display</h3>
+                    <div class="checkbox-group">
+                        <label>
+                            <input type="checkbox" id="darkMode">
+                            <span>Dark Mode</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Trajectory Control -->
+                <div class="section">
+                    <h3>Trajectories</h3>
+                    <div class="form-group">
+                        <select id="trajectoryFiles" class="form-control">
+                            <option value="">Select trajectory file...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Visualization Mode:</label>
+                        <div class="radio-group">
+                            <label>
+                                <input type="radio" name="vizMode" value="playback">
+                                <span>Playback</span>
+                            </label>
+                            <label>
+                                <input type="radio" name="vizMode" value="static" checked>
+                                <span>Show All</span>
+                            </label>
+                        </div>
+                    </div>
+                    <button id="loadTrajectory" class="btn btn-primary">Load</button>
+                    <div class="trajectory-info">
+                        <div>Aircraft: <span id="aircraftCount">0</span></div>
+                        <div>Points: <span id="pointCount">0</span></div>
+                    </div>
+                </div>
+                
+                <!-- Playback Control -->
+                <div class="section">
+                    <h3>Playback</h3>
+                    <div class="playback-controls">
+                        <button id="playBtn" class="btn btn-success" disabled>▶ Play</button>
+                        <button id="stopBtn" class="btn btn-danger" disabled>■ Stop</button>
+                    </div>
+                    <div class="form-group">
+                        <label>Speed: <span id="speedValue">1.0x</span></label>
+                        <input type="range" id="playbackSpeed" min="0.1" max="10" step="0.1" value="1.0" class="slider">
+                    </div>
+                </div>
+                
+                <!-- Aircraft Display -->
+                <div class="section">
+                    <h3>Aircraft Display</h3>
+                    <div class="checkbox-group">
+                        <label>
+                            <input type="checkbox" id="showLabels" checked>
+                            <span>Show Labels</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="showTrails" checked>
+                            <span>Show Trails</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Statistics -->
+                <div class="section">
+                    <h3>Statistics</h3>
+                    <div class="stats">
+                        <div>Active Aircraft: <span id="activeAircraft">0</span></div>
+                        <div>FPS: <span id="fps">0</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Airspace Management Panel -->
+        <div id="airspacePanel" class="panel panel-bottom">
+            <div class="panel-header">
+                <h2>Airspace Management <span id="airspaceVisibleCount" class="count"></span></h2>
+            </div>
+            
+            <div class="panel-content">
+                <!-- Search -->
+                <div class="section">
+                    <input type="text" id="airspaceSearch" placeholder="Search airspaces..." class="form-control">
+                </div>
+                
+                <!-- Airspace List -->
+                <div class="section">
+                    <div id="airspaceList" class="airspace-list">
+                        <!-- Dynamically populated -->
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Info Panel -->
+        <div id="infoPanel" class="info-panel">
+            <div id="infoContent"></div>
+        </div>
+    </div>
+    
+    <!-- Application Scripts -->
+    <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
