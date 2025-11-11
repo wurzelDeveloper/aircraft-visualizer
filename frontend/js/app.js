@@ -24,6 +24,7 @@ class AirspaceVisualizer {
         this.trajectories = new Map(); // icao24 -> positions
         this.isPlaying = false;
         this.currentTrajectoryFile = null;
+        this.heightScale = 1; // Vertical exaggeration factor
         
         // Airspace management
         this.airspaceEntities = new Map(); // airspace ID -> entity
@@ -52,6 +53,8 @@ class AirspaceVisualizer {
             stopBtn: document.getElementById('stopBtn'),
             playbackSpeed: document.getElementById('playbackSpeed'),
             speedValue: document.getElementById('speedValue'),
+            heightScale: document.getElementById('heightScale'),
+            heightScaleValue: document.getElementById('heightScaleValue'),
             airportCount: document.getElementById('airportCount'),
             airspaceCount: document.getElementById('airspaceCount'),
             navaidCount: document.getElementById('navaidCount'),
@@ -107,6 +110,14 @@ class AirspaceVisualizer {
         // Playback speed
         this.elements.playbackSpeed.addEventListener('input', (e) => {
             this.elements.speedValue.textContent = `${parseFloat(e.target.value).toFixed(1)}x`;
+        });
+
+        // Height scale
+        this.elements.heightScale.addEventListener('input', (e) => {
+            const scale = parseInt(e.target.value);
+            this.elements.heightScaleValue.textContent = `${scale}x`;
+            this.heightScale = scale;
+            this.updateHeightScale();
         });
 
         // Dark mode toggle
@@ -359,9 +370,14 @@ class AirspaceVisualizer {
                 }
             }
 
-            // Convert altitude limits to meters
-            const lowerAltitude = this.convertAltitudeToMeters(properties.lowerLimit);
-            const upperAltitude = this.convertAltitudeToMeters(properties.upperLimit);
+            // Convert altitude limits to meters and apply height scale
+            const lowerAltitude = this.convertAltitudeToMeters(properties.lowerLimit) * this.heightScale;
+            const upperAltitude = this.convertAltitudeToMeters(properties.upperLimit) * this.heightScale;
+            
+            // Debug logging for specific airspaces
+            if (properties.name === 'CTR HAMBURG' || properties.name === 'HAMBURG K') {
+                console.log(`${properties.name}: lower=${lowerAltitude}m, upper=${upperAltitude}m (scale: ${this.heightScale}x)`);
+            }
             
             // Get airspace color based on type
             const color = this.getAirspaceColor(properties.type, properties.icaoClass);
@@ -369,9 +385,10 @@ class AirspaceVisualizer {
             let entity = null;
 
             if (geometry.type === 'Polygon') {
-                // Create 3D volume using extrudedHeight
+                // Create 3D volume using height and extrudedHeight
+                // Positions defined at ground level (0), height properties control the 3D volume
                 const positions = geometry.coordinates[0].map(coord => 
-                    Cesium.Cartesian3.fromDegrees(coord[0], coord[1], lowerAltitude)
+                    Cesium.Cartesian3.fromDegrees(coord[0], coord[1], 0)
                 );
 
                 entity = this.airspaceDataSource.entities.add({
@@ -401,7 +418,7 @@ class AirspaceVisualizer {
                 // Handle MultiPolygon - create multiple polygon entities
                 geometry.coordinates.forEach((polygonCoords, polyIndex) => {
                     const positions = polygonCoords[0].map(coord => 
-                        Cesium.Cartesian3.fromDegrees(coord[0], coord[1], lowerAltitude)
+                        Cesium.Cartesian3.fromDegrees(coord[0], coord[1], 0)
                     );
 
                     const subEntity = this.airspaceDataSource.entities.add({
@@ -454,25 +471,110 @@ class AirspaceVisualizer {
     convertAltitudeToMeters(altitudeLimit) {
         if (!altitudeLimit) return 0;
         
-        let altitudeInFeet = 0;
+        let altitudeInMeters = 0;
         
-        // OpenAIP unit mapping: 0=feet, 1=meters, 6=flight level (FL)
-        // NOTE: Despite what documentation might say, testing shows 0=feet not meters
+        // OpenAIP unit mapping (based on actual data):
+        // Unit 0 = feet
+        // Unit 1 = feet (not meters as documentation might suggest)
+        // Unit 6 = flight level (FL * 100 feet)
+        // OpenAIP referenceDatum: 0=MSL, 1=GND (Above Ground Level), 2=STD (Standard Pressure)
         switch (altitudeLimit.unit) {
-            case 0: // feet (actual OpenAIP usage)
-                altitudeInFeet = altitudeLimit.value;
+            case 0: // feet
+            case 1: // feet
+                altitudeInMeters = altitudeLimit.value * 0.3048;
                 break;
-            case 1: // meters (actual OpenAIP usage)
-                return altitudeLimit.value;
             case 6: // flight level (FL * 100 feet)
-                altitudeInFeet = altitudeLimit.value * 100;
+                altitudeInMeters = altitudeLimit.value * 100 * 0.3048;
                 break;
             default:
-                altitudeInFeet = altitudeLimit.value;
+                console.warn(`Unknown altitude unit: ${altitudeLimit.unit}, value: ${altitudeLimit.value}`);
+                altitudeInMeters = altitudeLimit.value * 0.3048; // assume feet
         }
         
-        // Convert feet to meters (1 foot = 0.3048 meters)
-        return altitudeInFeet * 0.3048;
+        // Handle reference datum
+        // For visualization purposes, assume QNH = 1013 hPa (standard), so MSL and STD are equivalent
+        // referenceDatum: 0=MSL (Mean Sea Level), 1=GND (Ground), 2=STD (Standard Pressure)
+        if (altitudeLimit.referenceDatum === 1) {
+            // GND reference - altitude above ground level
+            // For now, treat as MSL since we don't have terrain data
+            // This is a simplification and may cause inaccuracies over elevated terrain
+            // TODO: Integrate terrain elevation data for accurate GND visualization
+            return altitudeInMeters;
+        }
+        
+        // For MSL (0) and STD (2), return the altitude as-is
+        // With QNH=1013, MSL and pressure altitude are equivalent
+        return altitudeInMeters;
+    }
+    
+    updateHeightScale() {
+        console.log(`Updating height scale to ${this.heightScale}x`);
+        
+        // Update all airspace entities
+        if (this.airspaceDataSource) {
+            this.airspaceDataSource.entities.values.forEach(entity => {
+                if (entity.polygon && entity.properties) {
+                    const props = entity.properties;
+                    const lowerLimit = props.lowerLimit?._value;
+                    const upperLimit = props.upperLimit?._value;
+                    
+                    if (lowerLimit && upperLimit) {
+                        const lowerAltitude = this.convertAltitudeToMeters(lowerLimit) * this.heightScale;
+                        const upperAltitude = this.convertAltitudeToMeters(upperLimit) * this.heightScale;
+                        
+                        entity.polygon.height = lowerAltitude;
+                        entity.polygon.extrudedHeight = upperAltitude;
+                    }
+                }
+            });
+        }
+        
+        // Update all trajectory polylines
+        if (this.trajectoryDataSource) {
+            this.trajectoryDataSource.entities.values.forEach(entity => {
+                if (entity.polyline && entity.properties?.icao24) {
+                    const icao24 = entity.properties.icao24._value;
+                    const trajectoryData = this.trajectories.get(icao24);
+                    
+                    if (trajectoryData) {
+                        // Recreate positions with new height scale
+                        const positions = trajectoryData.map(pos => 
+                            Cesium.Cartesian3.fromDegrees(
+                                pos.longitude,
+                                pos.latitude,
+                                (pos.altitude || pos.geoaltitude || 0) * 0.3048 * this.heightScale
+                            )
+                        );
+                        entity.polyline.positions = positions;
+                    }
+                }
+                
+                // Update individual point entities if they exist
+                if (entity.point && !entity.polyline) {
+                    const props = entity.properties;
+                    if (props?.icao24 && props?.pointIndex !== undefined) {
+                        const icao24 = props.icao24._value;
+                        const pointIndex = props.pointIndex._value;
+                        const trajectoryData = this.trajectories.get(icao24);
+                        
+                        if (trajectoryData && trajectoryData[pointIndex]) {
+                            const pos = trajectoryData[pointIndex];
+                            entity.position = Cesium.Cartesian3.fromDegrees(
+                                pos.longitude,
+                                pos.latitude,
+                                (pos.altitude || pos.geoaltitude || 0) * 0.3048 * this.heightScale
+                            );
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Update all active aircraft
+        this.aircraft.forEach((entity, icao24) => {
+            // We need to store the original altitude for updating
+            // For now, we'll rely on new position updates to use the new scale
+        });
     }
     
     getAirspaceColor(type, icaoClass) {
@@ -912,11 +1014,12 @@ class AirspaceVisualizer {
         this.trajectories.set(data.icao24, data.positions);
 
         // Create polyline for trajectory
+        // Convert altitude from feet to meters and apply height scale (Cesium expects meters)
         const positions = data.positions.map(pos => 
             Cesium.Cartesian3.fromDegrees(
                 pos.longitude,
                 pos.latitude,
-                pos.altitude || pos.geoaltitude || 0
+                (pos.altitude || pos.geoaltitude || 0) * 0.3048 * this.heightScale
             )
         );
 
@@ -1046,12 +1149,15 @@ class AirspaceVisualizer {
     handlePositionUpdate(data) {
         const { icao24, latitude, longitude, altitude, geoaltitude, callsign, track, groundspeed } = data;
 
+        // Convert altitude from feet to meters and apply height scale (Cesium expects meters)
+        const altitudeMeters = (altitude || geoaltitude || 0) * 0.3048 * this.heightScale;
+
         // Get or create aircraft entity
         let aircraft = this.aircraft.get(icao24);
 
         if (!aircraft) {
             aircraft = this.aircraftDataSource.entities.add({
-                position: Cesium.Cartesian3.fromDegrees(longitude, latitude, altitude || geoaltitude || 0),
+                position: Cesium.Cartesian3.fromDegrees(longitude, latitude, altitudeMeters),
                 point: {
                     pixelSize: 10,
                     color: Cesium.Color.RED
@@ -1088,7 +1194,7 @@ class AirspaceVisualizer {
             this.aircraft.set(icao24, aircraft);
         } else {
             // Update position
-            aircraft.position = Cesium.Cartesian3.fromDegrees(longitude, latitude, altitude || geoaltitude || 0);
+            aircraft.position = Cesium.Cartesian3.fromDegrees(longitude, latitude, altitudeMeters);
             
             // Update label
             if (aircraft.label) {
