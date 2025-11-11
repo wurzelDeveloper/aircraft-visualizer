@@ -1,6 +1,21 @@
 /**
  * Airspace Visualizer
  * Manages Cesium viewer and airspace/trajectory visualization
+ * 
+ * HOVER INFO SYSTEM:
+ * To add hover information for new entity types:
+ * 1. Add 'entityType' property when creating entities (e.g., properties: { entityType: 'yourType', ... })
+ * 2. Create a formatter method: formatYourTypeInfo(entity, properties)
+ * 3. Add a case in getEntityInfoHTML() switch statement
+ * 
+ * CLICK HANDLER SYSTEM:
+ * To add click handlers for new entity types:
+ * 1. Ensure entity has 'entityType' property
+ * 2. Create a handler method: handleYourTypeClick(entity)
+ * 3. Add a case in handleEntityClick() switch statement
+ * 4. Implement selection/highlighting logic as needed
+ * 
+ * Current supported types: airspace, trajectory, aircraft
  */
 
 import { WebSocketManager } from './websocket.js';
@@ -29,6 +44,15 @@ class AirspaceVisualizer {
         // Airspace management
         this.airspaceEntities = new Map(); // airspace ID -> entity
         this.airspaceVisibility = new Map(); // airspace ID -> boolean
+        
+        // Aircraft management
+        this.aircraftVisibility = new Map(); // callsign -> boolean
+        this.trajectoryAircraft = new Set(); // Set of callsigns from loaded trajectories
+        this.trackWidth = 4.5; // Default track width
+        
+        // Selection management
+        this.selectedEntity = null; // Currently selected entity
+        this.originalEntityMaterial = null; // Store original material for restoration
         
         // UI elements
         this.initUIElements();
@@ -67,7 +91,13 @@ class AirspaceVisualizer {
             infoContent: document.getElementById('infoContent'),
             airspaceList: document.getElementById('airspaceList'),
             airspaceSearch: document.getElementById('airspaceSearch'),
-            airspaceVisibleCount: document.getElementById('airspaceVisibleCount')
+            airspaceVisibleCount: document.getElementById('airspaceVisibleCount'),
+            aircraftList: document.getElementById('aircraftList'),
+            aircraftSearch: document.getElementById('aircraftSearch'),
+            aircraftVisibleCount: document.getElementById('aircraftVisibleCount'),
+            selectAllAircraft: document.getElementById('selectAllAircraft'),
+            trackWidth: document.getElementById('trackWidth'),
+            trackWidthValue: document.getElementById('trackWidthValue')
         };
     }
 
@@ -131,6 +161,140 @@ class AirspaceVisualizer {
                 this.filterAirspaceList(e.target.value);
             });
         }
+        
+        // Aircraft panel controls
+        if (this.elements.aircraftSearch) {
+            this.elements.aircraftSearch.addEventListener('input', (e) => {
+                this.filterAircraftList(e.target.value);
+            });
+        }
+        
+        if (this.elements.selectAllAircraft) {
+            this.elements.selectAllAircraft.addEventListener('change', (e) => {
+                this.toggleAllAircraft(e.target.checked);
+            });
+        }
+        
+        // Track width slider
+        if (this.elements.trackWidth) {
+            this.elements.trackWidth.addEventListener('input', (e) => {
+                const width = parseFloat(e.target.value);
+                this.elements.trackWidthValue.textContent = `${width}px`;
+                this.trackWidth = width;
+                this.updateTrackWidth();
+            });
+        }
+        
+        // Setup drag-and-drop for trajectory files
+        this.setupFileDropZone();
+    }
+    
+    setupFileDropZone() {
+        const dropZone = document.getElementById('trajectoryDropZone');
+        const dropOverlay = document.getElementById('dropOverlay');
+        
+        if (!dropZone || !dropOverlay) return;
+        
+        // Prevent default drag behaviors on the whole document
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            document.body.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            }, false);
+        });
+        
+        // Highlight drop zone when file is dragged over it
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('drag-over');
+            }, false);
+        });
+        
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('drag-over');
+            }, false);
+        });
+        
+        // Handle dropped files
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            
+            const files = e.dataTransfer.files;
+            
+            if (files.length === 0) {
+                console.log('No files dropped');
+                return;
+            }
+            
+            const file = files[0];
+            console.log('File dropped:', file.name);
+            
+            // Check file type
+            const fileName = file.name.toLowerCase();
+            if (!fileName.endsWith('.parquet') && !fileName.endsWith('.csv')) {
+                alert('Please drop a Parquet (.parquet) or CSV (.csv) file');
+                return;
+            }
+            
+            // Load the dropped file
+            this.loadDroppedFile(file);
+        }, false);
+    }
+    
+    async loadDroppedFile(file) {
+        try {
+            console.log(`Loading dropped file: ${file.name}`);
+            
+            // Show loading state
+            this.elements.loadTrajectory.disabled = true;
+            this.elements.loadTrajectory.textContent = 'Loading...';
+            
+            // Read file
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            // Upload file to server
+            const response = await fetch('/api/upload_trajectory', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (!response.ok) {
+                throw new Error(`Upload failed: ${response.statusText}`);
+            }
+            
+            const result = await response.json();
+            console.log('Upload result:', result);
+            
+            // Add to dropdown and select it
+            const option = document.createElement('option');
+            option.value = result.filename;
+            option.textContent = result.filename;
+            option.selected = true;
+            this.elements.trajectoryFiles.appendChild(option);
+            
+            // Automatically load the file
+            this.currentTrajectoryFile = result.filename;
+            
+            // Get visualization mode
+            const mode = document.querySelector('input[name="vizMode"]:checked')?.value || 'static';
+            
+            // Request trajectory data from server
+            this.ws.send('load_trajectory', {
+                file_path: result.filename,
+                mode: mode
+            });
+            
+        } catch (error) {
+            console.error('Error loading dropped file:', error);
+            alert(`Failed to load file: ${error.message}`);
+        } finally {
+            this.elements.loadTrajectory.disabled = false;
+            this.elements.loadTrajectory.textContent = 'Load';
+        }
     }
 
     async initialize() {
@@ -141,6 +305,143 @@ class AirspaceVisualizer {
         
         // Setup UI event handlers
         this.setupEventListeners();
+        
+        // Make panels draggable
+        this.makePanelsDraggable();
+    }
+    
+    makePanelsDraggable() {
+        const panels = document.querySelectorAll('.panel');
+        
+        panels.forEach(panel => {
+            // Add resize handles
+            this.addResizeHandles(panel);
+            
+            const header = panel.querySelector('.panel-header');
+            let isDragging = false;
+            let currentX;
+            let currentY;
+            let initialX;
+            let initialY;
+            
+            header.addEventListener('mousedown', (e) => {
+                // Only drag on header, not on child elements
+                if (e.target === header || e.target.tagName === 'H2') {
+                    isDragging = true;
+                    initialX = e.clientX - panel.offsetLeft;
+                    initialY = e.clientY - panel.offsetTop;
+                    panel.style.zIndex = 1001; // Bring to front
+                }
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                
+                e.preventDefault();
+                currentX = e.clientX - initialX;
+                currentY = e.clientY - initialY;
+                
+                // Keep panel within viewport
+                const maxX = window.innerWidth - panel.offsetWidth;
+                const maxY = window.innerHeight - panel.offsetHeight;
+                
+                currentX = Math.max(0, Math.min(currentX, maxX));
+                currentY = Math.max(0, Math.min(currentY, maxY));
+                
+                panel.style.left = currentX + 'px';
+                panel.style.top = currentY + 'px';
+                panel.style.right = 'auto';
+                panel.style.bottom = 'auto';
+            });
+            
+            document.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    panel.style.zIndex = 1000; // Reset z-index
+                }
+            });
+        });
+    }
+    
+    addResizeHandles(panel) {
+        const handles = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'];
+        
+        handles.forEach(handle => {
+            const div = document.createElement('div');
+            div.className = `resize-handle resize-handle-${handle}`;
+            panel.appendChild(div);
+            
+            let isResizing = false;
+            let startX, startY, startWidth, startHeight, startLeft, startTop;
+            
+            div.addEventListener('mousedown', (e) => {
+                isResizing = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                startWidth = panel.offsetWidth;
+                startHeight = panel.offsetHeight;
+                startLeft = panel.offsetLeft;
+                startTop = panel.offsetTop;
+                e.preventDefault();
+                e.stopPropagation();
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (!isResizing) return;
+                
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                
+                let newWidth = startWidth;
+                let newHeight = startHeight;
+                let newLeft = startLeft;
+                let newTop = startTop;
+                
+                // Handle horizontal resize
+                if (handle.includes('e')) {
+                    newWidth = startWidth + dx;
+                } else if (handle.includes('w')) {
+                    newWidth = startWidth - dx;
+                    newLeft = startLeft + dx;
+                }
+                
+                // Handle vertical resize
+                if (handle.includes('s')) {
+                    newHeight = startHeight + dy;
+                } else if (handle.includes('n')) {
+                    newHeight = startHeight - dy;
+                    newTop = startTop + dy;
+                }
+                
+                // Apply constraints
+                const minWidth = 280;
+                const minHeight = 200;
+                const maxWidth = window.innerWidth * 0.9;
+                const maxHeight = window.innerHeight * 0.9;
+                
+                newWidth = Math.max(minWidth, Math.min(newWidth, maxWidth));
+                newHeight = Math.max(minHeight, Math.min(newHeight, maxHeight));
+                
+                // Apply new dimensions
+                if (handle.includes('w') && newWidth >= minWidth) {
+                    panel.style.left = newLeft + 'px';
+                    panel.style.width = newWidth + 'px';
+                } else if (handle.includes('e')) {
+                    panel.style.width = newWidth + 'px';
+                }
+                
+                if (handle.includes('n') && newHeight >= minHeight) {
+                    panel.style.top = newTop + 'px';
+                    panel.style.height = newHeight + 'px';
+                } else if (handle.includes('s')) {
+                    panel.style.height = newHeight + 'px';
+                }
+            });
+            
+            document.addEventListener('mouseup', () => {
+                isResizing = false;
+            });
+        });
     }
 
     initializeViewer(cesiumToken) {
@@ -407,6 +708,7 @@ class AirspaceVisualizer {
                     },
                     show: this.airspaceVisibility.get(airspaceId),
                     properties: {
+                        entityType: 'airspace',
                         ...properties,
                         lowerAltitudeMeters: lowerAltitude,
                         upperAltitudeMeters: upperAltitude,
@@ -437,6 +739,7 @@ class AirspaceVisualizer {
                         },
                         show: this.airspaceVisibility.get(airspaceId),
                         properties: {
+                            entityType: 'airspace',
                             ...properties,
                             lowerAltitudeMeters: lowerAltitude,
                             upperAltitudeMeters: upperAltitude,
@@ -892,6 +1195,126 @@ class AirspaceVisualizer {
             group.style.display = visibleItems.length > 0 ? 'block' : 'none';
         });
     }
+    
+    updateAircraftList() {
+        if (!this.elements.aircraftList) return;
+        
+        // Get all unique callsigns from trajectories
+        const callsigns = Array.from(this.trajectoryAircraft).sort();
+        
+        // Clear the list
+        this.elements.aircraftList.innerHTML = '';
+        
+        if (callsigns.length === 0) {
+            this.elements.aircraftList.innerHTML = '<div style="padding: 8px; color: #aaa; text-align: center;">No aircraft loaded</div>';
+            this.elements.aircraftVisibleCount.textContent = '';
+            return;
+        }
+        
+        // Create list items
+        callsigns.forEach(callsign => {
+            const item = document.createElement('div');
+            item.className = 'aircraft-item';
+            item.dataset.callsign = callsign;
+            
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = this.aircraftVisibility.get(callsign) !== false; // Default to visible
+            checkbox.addEventListener('change', (e) => {
+                this.toggleAircraft(callsign, e.target.checked);
+            });
+            
+            const label = document.createElement('label');
+            label.textContent = callsign || 'Unknown';
+            label.addEventListener('click', () => {
+                checkbox.checked = !checkbox.checked;
+                this.toggleAircraft(callsign, checkbox.checked);
+            });
+            
+            item.appendChild(checkbox);
+            item.appendChild(label);
+            this.elements.aircraftList.appendChild(item);
+        });
+        
+        this.updateAircraftVisibleCount();
+    }
+    
+    toggleAircraft(callsign, visible) {
+        this.aircraftVisibility.set(callsign, visible);
+        
+        // Update all trajectory entities with this callsign
+        if (this.trajectoryDataSource) {
+            this.trajectoryDataSource.entities.values.forEach(entity => {
+                if (entity.properties?.callsign?._value === callsign) {
+                    entity.show = visible;
+                }
+            });
+        }
+        
+        this.updateAircraftVisibleCount();
+    }
+    
+    toggleAllAircraft(visible) {
+        // Update all checkboxes
+        const checkboxes = this.elements.aircraftList.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = visible;
+            const callsign = checkbox.parentElement.dataset.callsign;
+            this.aircraftVisibility.set(callsign, visible);
+        });
+        
+        // Update all entities
+        if (this.trajectoryDataSource) {
+            this.trajectoryDataSource.entities.values.forEach(entity => {
+                if (entity.properties?.callsign) {
+                    entity.show = visible;
+                }
+            });
+        }
+        
+        this.updateAircraftVisibleCount();
+    }
+    
+    filterAircraftList(searchText) {
+        if (!this.elements.aircraftList) return;
+        
+        const terms = searchText.toLowerCase().split(/\s+/).filter(t => t.length > 0);
+        const items = this.elements.aircraftList.querySelectorAll('.aircraft-item');
+        
+        items.forEach(item => {
+            const label = item.querySelector('label');
+            const text = label.textContent.toLowerCase();
+            const shouldShow = terms.length === 0 || terms.some(term => text.includes(term));
+            item.style.display = shouldShow ? 'flex' : 'none';
+        });
+    }
+    
+    updateAircraftVisibleCount() {
+        const total = this.trajectoryAircraft.size;
+        const visible = Array.from(this.aircraftVisibility.values()).filter(v => v).length;
+        
+        if (total > 0) {
+            this.elements.aircraftVisibleCount.textContent = `(${visible}/${total})`;
+        } else {
+            this.elements.aircraftVisibleCount.textContent = '';
+        }
+    }
+    
+    updateTrackWidth() {
+        console.log(`Updating track width to ${this.trackWidth}px`);
+        
+        // Update all trajectory polylines (except selected one)
+        if (this.trajectoryDataSource) {
+            this.trajectoryDataSource.entities.values.forEach(entity => {
+                if (entity.polyline) {
+                    // Don't update width of selected entity
+                    if (this.selectedEntity !== entity) {
+                        entity.polyline.width = this.trackWidth;
+                    }
+                }
+            });
+        }
+    }
 
     handleNavaids(data) {
         if (!this.viewer) return; // Wait for viewer to be initialized
@@ -1010,6 +1433,18 @@ class AirspaceVisualizer {
     handleTrajectoryData(data) {
         console.log(`Received trajectory for ${data.icao24}:`, data.positions.length, 'positions');
         
+        // Add to trajectory aircraft set
+        const callsign = data.callsign || data.icao24;
+        this.trajectoryAircraft.add(callsign);
+        
+        // Set default visibility
+        if (!this.aircraftVisibility.has(callsign)) {
+            this.aircraftVisibility.set(callsign, true);
+        }
+        
+        // Update aircraft list
+        this.updateAircraftList();
+        
         // Store trajectory
         this.trajectories.set(data.icao24, data.positions);
 
@@ -1024,7 +1459,8 @@ class AirspaceVisualizer {
         );
 
         // Get styling options with defaults
-        const width = data.width !== undefined ? data.width : 3;
+        // Use current track width setting if not specified in data
+        const width = data.width !== undefined ? data.width : this.trackWidth;
         const glowPower = data.glow_power !== undefined ? data.glow_power : 0.2;
         const opacity = data.opacity !== undefined ? data.opacity : 0.7;
         const showPoints = data.show_points || false;
@@ -1048,6 +1484,7 @@ class AirspaceVisualizer {
         }
 
         // Create entity configuration
+        const isVisible = this.aircraftVisibility.get(callsign) !== false;
         const entityConfig = {
             polyline: {
                 positions: positions,
@@ -1057,7 +1494,9 @@ class AirspaceVisualizer {
                     color: color
                 })
             },
+            show: isVisible,
             properties: {
+                entityType: 'trajectory',
                 icao24: data.icao24,
                 callsign: data.callsign
             }
@@ -1085,7 +1524,9 @@ class AirspaceVisualizer {
                         outlineWidth: 1,
                         disableDepthTestDistance: Number.POSITIVE_INFINITY
                     },
+                    show: isVisible,
                     properties: {
+                        entityType: 'trajectory',
                         icao24: data.icao24,
                         callsign: data.callsign,
                         pointIndex: index
@@ -1115,6 +1556,7 @@ class AirspaceVisualizer {
                     width: width,
                     material: color.withAlpha(groundTrackOpacity * 2) // Slightly more visible than wall
                 },
+                show: isVisible,
                 properties: {
                     icao24: data.icao24,
                     callsign: data.callsign,
@@ -1137,6 +1579,7 @@ class AirspaceVisualizer {
                     maximumHeights: maximumHeights,
                     material: color.withAlpha(groundTrackOpacity)
                 },
+                show: isVisible,
                 properties: {
                     icao24: data.icao24,
                     callsign: data.callsign,
@@ -1269,44 +1712,354 @@ class AirspaceVisualizer {
 
     setupEntitySelection() {
         const handler = new Cesium.ScreenSpaceEventHandler(this.viewer.scene.canvas);
+        
+        // Hover handler - shows info tooltip near cursor
+        handler.setInputAction((movement) => {
+            const pickedObject = this.viewer.scene.pick(movement.endPosition);
 
+            if (Cesium.defined(pickedObject) && Cesium.defined(pickedObject.id)) {
+                const entity = pickedObject.id;
+                this.showEntityInfo(entity, movement.endPosition);
+            } else {
+                this.hideEntityInfo();
+            }
+        }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+        
+        // Click handler - selects and highlights entities
         handler.setInputAction((movement) => {
             const pickedObject = this.viewer.scene.pick(movement.position);
 
             if (Cesium.defined(pickedObject) && Cesium.defined(pickedObject.id)) {
                 const entity = pickedObject.id;
-                this.showEntityInfo(entity);
+                this.handleEntityClick(entity);
             } else {
-                this.hideEntityInfo();
+                // Clicked on empty space - deselect
+                this.clearEntitySelection();
             }
         }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
     }
-
-    showEntityInfo(entity) {
+    
+    /**
+     * Extensible click handler system
+     * Add new handlers here for different entity types
+     */
+    handleEntityClick(entity) {
         const properties = entity.properties;
+        if (!properties) return;
         
-        if (!properties) {
+        // Determine entity type
+        const entityType = properties.entityType?._value || this.detectEntityType(entity, properties);
+        
+        console.log(`Clicked on ${entityType}:`, entity);
+        
+        // Clear previous selection
+        this.clearEntitySelection();
+        
+        // Route to type-specific click handler
+        switch(entityType) {
+            case 'trajectory':
+                this.handleTrajectoryClick(entity);
+                break;
+            case 'airspace':
+                this.handleAirspaceClick(entity);
+                break;
+            case 'aircraft':
+                this.handleAircraftClick(entity);
+                break;
+            default:
+                console.log('No specific handler for entity type:', entityType);
+        }
+    }
+    
+    /**
+     * Handle click on trajectory polyline
+     */
+    handleTrajectoryClick(entity) {
+        if (!entity.polyline) return;
+        
+        // Store original material
+        this.selectedEntity = entity;
+        this.originalEntityMaterial = entity.polyline.material;
+        
+        // Get current color or use default yellow
+        let highlightColor = Cesium.Color.YELLOW;
+        
+        // Highlight with yellow glow
+        entity.polyline.material = new Cesium.PolylineGlowMaterialProperty({
+            glowPower: 0.3,
+            color: highlightColor
+        });
+        
+        // Also increase width slightly for emphasis
+        const currentWidth = entity.polyline.width?._value || this.trackWidth;
+        entity.polyline.width = currentWidth * 1.5;
+        
+        console.log(`Highlighted trajectory: ${entity.properties.callsign?._value || entity.properties.icao24?._value}`);
+    }
+    
+    /**
+     * Handle click on airspace (extensible for future features)
+     */
+    handleAirspaceClick(entity) {
+        console.log('Airspace clicked:', entity.properties.name?._value);
+        // Future: Could highlight airspace boundary, show detailed info panel, etc.
+    }
+    
+    /**
+     * Handle click on aircraft (extensible for future features)
+     */
+    handleAircraftClick(entity) {
+        console.log('Aircraft clicked:', entity.properties.callsign?._value);
+        // Future: Could highlight aircraft, follow camera, show flight path, etc.
+    }
+    
+    /**
+     * Clear current entity selection and restore original appearance
+     */
+    clearEntitySelection() {
+        if (this.selectedEntity) {
+            // Restore original material and width
+            if (this.selectedEntity.polyline) {
+                if (this.originalEntityMaterial) {
+                    this.selectedEntity.polyline.material = this.originalEntityMaterial;
+                }
+                // Restore original width
+                const callsign = this.selectedEntity.properties.callsign?._value || 
+                               this.selectedEntity.properties.icao24?._value;
+                this.selectedEntity.polyline.width = this.trackWidth;
+            }
+            
+            console.log('Cleared selection');
+            this.selectedEntity = null;
+            this.originalEntityMaterial = null;
+        }
+    }
+
+    /**
+     * Extensible info formatter system
+     * Add new formatters here for different entity types
+     */
+    getEntityInfoHTML(entity) {
+        const properties = entity.properties;
+        if (!properties) return null;
+        
+        // Determine entity type and use appropriate formatter
+        const entityType = properties.entityType?._value || this.detectEntityType(entity, properties);
+        
+        switch(entityType) {
+            case 'airspace':
+                return this.formatAirspaceInfo(entity, properties);
+            case 'trajectory':
+                return this.formatTrajectoryInfo(entity, properties);
+            case 'aircraft':
+                return this.formatAircraftInfo(entity, properties);
+            default:
+                return this.formatGenericInfo(entity, properties);
+        }
+    }
+    
+    /**
+     * Detect entity type from entity structure
+     */
+    detectEntityType(entity, properties) {
+        if (entity.polygon) return 'airspace';
+        if (entity.polyline && properties.icao24) return 'trajectory';
+        if (entity.billboard || entity.model) return 'aircraft';
+        return 'unknown';
+    }
+    
+    /**
+     * Format airspace information
+     */
+    formatAirspaceInfo(entity, properties) {
+        const name = properties.name?._value || entity.name || 'Unknown Airspace';
+        const type = properties.type?._value || 'N/A';
+        const icaoClass = properties.icaoClass?._value || '';
+        const category = icaoClass ? `${type} (${icaoClass})` : type;
+        
+        // Get altitude limits
+        const lowerLimit = properties.lowerLimit?._value || {};
+        const upperLimit = properties.upperLimit?._value || {};
+        
+        const lowerValue = lowerLimit.value || 0;
+        const lowerUnit = this.getAltitudeUnitString(lowerLimit.unit);
+        const lowerRef = this.getReferenceString(lowerLimit.referenceDatum);
+        
+        const upperValue = upperLimit.value || 0;
+        const upperUnit = this.getAltitudeUnitString(upperLimit.unit);
+        const upperRef = this.getReferenceString(upperLimit.referenceDatum);
+        
+        return `
+            <h4>✈️ ${name}</h4>
+            <div class="info-row">
+                <span class="info-label">Category</span>
+                <span class="info-value">${category}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Lower Limit</span>
+                <span class="info-value">${lowerValue} ${lowerUnit} ${lowerRef}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Upper Limit</span>
+                <span class="info-value">${upperValue} ${upperUnit} ${upperRef}</span>
+            </div>
+        `;
+    }
+    
+    /**
+     * Format trajectory information
+     * Shows callsign and point-specific data if available
+     */
+    formatTrajectoryInfo(entity, properties) {
+        const callsign = properties.callsign?._value || properties.icao24?._value || 'Unknown';
+        const icao24 = properties.icao24?._value || 'N/A';
+        
+        // Try to get position data if this is a point on the trajectory
+        const pointIndex = properties.pointIndex?._value;
+        let positionInfo = '';
+        
+        if (pointIndex !== undefined && this.trajectories.has(icao24)) {
+            const positions = this.trajectories.get(icao24);
+            if (positions[pointIndex]) {
+                const pos = positions[pointIndex];
+                const altitude = pos.altitude || pos.geoaltitude || 0;
+                const lat = pos.latitude.toFixed(5);
+                const lon = pos.longitude.toFixed(5);
+                
+                positionInfo = `
+                    <div class="info-row">
+                        <span class="info-label">Altitude</span>
+                        <span class="info-value">${altitude.toFixed(0)} ft</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Latitude</span>
+                        <span class="info-value">${lat}°</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Longitude</span>
+                        <span class="info-value">${lon}°</span>
+                    </div>
+                `;
+            }
+        } else if (entity.polyline) {
+            // This is the polyline itself, show general info
+            const trajData = this.trajectories.get(icao24);
+            if (trajData && trajData.length > 0) {
+                const avgAlt = trajData.reduce((sum, p) => sum + (p.altitude || p.geoaltitude || 0), 0) / trajData.length;
+                positionInfo = `
+                    <div class="info-row">
+                        <span class="info-label">Points</span>
+                        <span class="info-value">${trajData.length}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Avg Altitude</span>
+                        <span class="info-value">${avgAlt.toFixed(0)} ft</span>
+                    </div>
+                `;
+            }
+        }
+        
+        return `
+            <h4>🛩️ ${callsign}</h4>
+            <div class="info-row">
+                <span class="info-label">ICAO24</span>
+                <span class="info-value">${icao24}</span>
+            </div>
+            ${positionInfo}
+        `;
+    }
+    
+    /**
+     * Format aircraft (real-time position) information
+     */
+    formatAircraftInfo(entity, properties) {
+        const callsign = properties.callsign?._value || 'Unknown';
+        const icao24 = properties.icao24?._value || 'N/A';
+        const altitude = properties.altitude?._value || 0;
+        
+        return `
+            <h4>✈️ ${callsign}</h4>
+            <div class="info-row">
+                <span class="info-label">ICAO24</span>
+                <span class="info-value">${icao24}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Altitude</span>
+                <span class="info-value">${altitude} ft</span>
+            </div>
+        `;
+    }
+    
+    /**
+     * Generic fallback formatter
+     */
+    formatGenericInfo(entity, properties) {
+        const name = properties.name?._value || entity.name || 'Unknown';
+        let html = `<h4>${name}</h4>`;
+        
+        // Display available properties
+        const propertyNames = properties.propertyNames || [];
+        propertyNames.forEach(name => {
+            const value = properties[name]?._value;
+            if (value !== undefined && value !== null && name !== 'entityType') {
+                html += `
+                    <div class="info-row">
+                        <span class="info-label">${name}</span>
+                        <span class="info-value">${value}</span>
+                    </div>
+                `;
+            }
+        });
+        
+        return html;
+    }
+    
+    /**
+     * Helper: Get altitude unit string
+     */
+    getAltitudeUnitString(unit) {
+        switch(unit) {
+            case 0:
+            case 1:
+                return 'ft';
+            case 6:
+                return 'FL';
+            default:
+                return 'm';
+        }
+    }
+    
+    /**
+     * Helper: Get reference datum string
+     */
+    getReferenceString(referenceDatum) {
+        switch(referenceDatum) {
+            case 0:
+                return 'MSL';
+            case 1:
+                return 'GND';
+            case 2:
+                return 'STD';
+            default:
+                return '';
+        }
+    }
+
+    showEntityInfo(entity, screenPosition) {
+        const html = this.getEntityInfoHTML(entity);
+        
+        if (!html) {
             this.hideEntityInfo();
             return;
         }
 
-        let html = '<h4>' + (properties.name || properties.icao24 || properties.callsign || 'Unknown') + '</h4>';
-        
-        // Display all properties
-        const propertyNames = properties.propertyNames;
-        if (propertyNames && propertyNames.length > 0) {
-            propertyNames.forEach(name => {
-                const value = properties[name];
-                if (value !== undefined && value !== null) {
-                    html += `<div class="info-row">
-                        <span class="label">${name}:</span>
-                        <span class="value">${value}</span>
-                    </div>`;
-                }
-            });
-        }
-
         this.elements.infoContent.innerHTML = html;
+        
+        // Position the info panel near the cursor with offset
+        const offset = 15;
+        this.elements.infoPanel.style.left = (screenPosition.x + offset) + 'px';
+        this.elements.infoPanel.style.top = (screenPosition.y + offset) + 'px';
+        
         this.elements.infoPanel.classList.add('visible');
     }
 

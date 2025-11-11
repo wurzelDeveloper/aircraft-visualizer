@@ -1,5 +1,5 @@
 """
-Trajectory data loader for Parquet files.
+Trajectory data loader for Parquet and CSV files.
 """
 
 from __future__ import annotations
@@ -15,14 +15,32 @@ logger = logging.getLogger(__name__)
 
 
 class TrajectoryLoader:
-    """Loads and processes trajectory data from Parquet files."""
+    """Loads and processes trajectory data from Parquet and CSV files."""
+    
+    # Standard column name mappings (lowercase for case-insensitive matching)
+    COLUMN_ALIASES = {
+        'timestamp': ['timestamp', 'time', 'datetime', 'date_time', 't'],
+        'icao24': ['icao24', 'icao', 'hex', 'aircraft_id', 'id'],
+        'callsign': ['callsign', 'call_sign', 'flight', 'flight_id'],
+        'latitude': ['latitude', 'lat'],
+        'longitude': ['longitude', 'lon', 'long', 'lng'],
+        'altitude': ['altitude', 'alt', 'baro_altitude', 'baroaltitude'],
+        'geoaltitude': ['geoaltitude', 'geo_altitude', 'geometric_altitude', 'geom_alt'],
+        'groundspeed': ['groundspeed', 'ground_speed', 'gs', 'speed'],
+        'track': ['track', 'heading', 'course'],
+        'vertical_rate': ['vertical_rate', 'vertrate', 'vert_rate', 'climb_rate', 'vs'],
+        'onground': ['onground', 'on_ground', 'gnd'],
+        'alert': ['alert'],
+        'spi': ['spi'],
+        'squawk': ['squawk', 'squawk_code']
+    }
     
     def __init__(self, data_dir: Union[str, Path], column_mapping: Optional[Dict[str, str]] = None) -> None:
         """
         Initialize trajectory loader.
         
         Args:
-            data_dir: Directory containing parquet files
+            data_dir: Directory containing parquet/csv files
             column_mapping: Optional mapping of standard column names to actual column names
         """
         self.data_dir = Path(data_dir)
@@ -32,12 +50,150 @@ class TrajectoryLoader:
             logger.warning(f"Trajectory data directory does not exist: {self.data_dir}")
             self.data_dir.mkdir(parents=True, exist_ok=True)
     
-    def load_parquet(self, file_path: Union[str, Path]) -> pd.DataFrame:
+    def _normalize_column_names(self, df: pd.DataFrame) -> pd.DataFrame:
         """
-        Load a parquet file.
+        Normalize column names to standard format.
         
         Args:
-            file_path: Path to parquet file
+            df: DataFrame with original column names
+            
+        Returns:
+            DataFrame with normalized column names
+        """
+        # Create lowercase mapping of current columns
+        current_cols_lower = {col.lower(): col for col in df.columns}
+        rename_map = {}
+        
+        # Try to match each standard column
+        for std_name, aliases in self.COLUMN_ALIASES.items():
+            # Check user-provided mapping first
+            if std_name in self.column_mapping:
+                user_col = self.column_mapping[std_name]
+                if user_col in df.columns:
+                    rename_map[user_col] = std_name
+                    continue
+            
+            # Try to find matching alias
+            for alias in aliases:
+                if alias in current_cols_lower:
+                    rename_map[current_cols_lower[alias]] = std_name
+                    break
+        
+        df = df.rename(columns=rename_map)
+        logger.info(f"Normalized columns: {list(rename_map.keys())} -> {list(rename_map.values())}")
+        
+        return df
+    
+    def _validate_required_columns(self, df: pd.DataFrame) -> None:
+        """
+        Validate that required columns are present.
+        
+        Args:
+            df: DataFrame to validate
+            
+        Raises:
+            ValueError: If required columns are missing
+        """
+        required = ['timestamp', 'latitude', 'longitude']
+        missing = [col for col in required if col not in df.columns]
+        
+        # We need either icao24 or callsign
+        if 'icao24' not in df.columns and 'callsign' not in df.columns:
+            missing.append('icao24 or callsign')
+        
+        # We need at least one altitude column
+        if 'altitude' not in df.columns and 'geoaltitude' not in df.columns:
+            missing.append('altitude or geoaltitude')
+        
+        if missing:
+            raise ValueError(
+                f"Missing required columns: {missing}. "
+                f"Available columns: {list(df.columns)}"
+            )
+    
+    def _parse_timestamp(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Parse timestamp column to numeric format.
+        
+        Args:
+            df: DataFrame with timestamp column
+            
+        Returns:
+            DataFrame with numeric timestamp
+        """
+        if 'timestamp' not in df.columns:
+            return df
+        
+        df = df.copy()
+        
+        # If already numeric, keep as is
+        if pd.api.types.is_numeric_dtype(df['timestamp']):
+            return df
+        
+        # Try to parse as datetime
+        try:
+            df['timestamp'] = pd.to_datetime(df['timestamp'])
+            df['timestamp'] = df['timestamp'].astype(np.int64) / 1e9  # Convert to Unix timestamp
+            logger.info("Converted timestamp column from datetime to Unix timestamp")
+        except Exception as e:
+            logger.warning(f"Could not parse timestamp column: {e}")
+        
+        return df
+    
+    def _add_missing_identifiers(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Add missing identifier columns (icao24 or callsign).
+        
+        Args:
+            df: DataFrame potentially missing identifiers
+            
+        Returns:
+            DataFrame with both icao24 and callsign columns
+        """
+        df = df.copy()
+        
+        # If icao24 is missing but callsign exists, use callsign as icao24
+        if 'icao24' not in df.columns and 'callsign' in df.columns:
+            df['icao24'] = df['callsign']
+            logger.info("Using callsign as icao24 identifier")
+        
+        # If callsign is missing but icao24 exists, use icao24 as callsign
+        if 'callsign' not in df.columns and 'icao24' in df.columns:
+            df['callsign'] = df['icao24']
+            logger.info("Using icao24 as callsign identifier")
+        
+        return df
+    
+    def _add_missing_altitude(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Ensure at least one altitude column exists.
+        
+        Args:
+            df: DataFrame potentially missing altitude
+            
+        Returns:
+            DataFrame with altitude column
+        """
+        df = df.copy()
+        
+        # If altitude is missing but geoaltitude exists, copy it
+        if 'altitude' not in df.columns and 'geoaltitude' in df.columns:
+            df['altitude'] = df['geoaltitude']
+            logger.info("Using geoaltitude as altitude")
+        
+        # If geoaltitude is missing but altitude exists, copy it
+        if 'geoaltitude' not in df.columns and 'altitude' in df.columns:
+            df['geoaltitude'] = df['altitude']
+            logger.info("Using altitude as geoaltitude")
+        
+        return df
+    
+    def load_file(self, file_path: Union[str, Path]) -> pd.DataFrame:
+        """
+        Load a parquet or CSV file.
+        
+        Args:
+            file_path: Path to parquet or CSV file
             
         Returns:
             DataFrame with trajectory data
@@ -48,14 +204,52 @@ class TrajectoryLoader:
             file_path = self.data_dir / file_path
         
         if not file_path.exists():
-            raise FileNotFoundError(f"Parquet file not found: {file_path}")
+            raise FileNotFoundError(f"File not found: {file_path}")
         
         logger.info(f"Loading trajectory data from {file_path}")
-        df = pd.read_parquet(file_path)
         
-        logger.info(f"Loaded {len(df)} trajectory points for {df['icao24'].nunique()} aircraft")
+        # Load based on file extension
+        suffix = file_path.suffix.lower()
+        if suffix == '.parquet':
+            df = pd.read_parquet(file_path)
+        elif suffix in ['.csv', '.txt']:
+            # Try common CSV delimiters
+            df = pd.read_csv(file_path)
+        else:
+            raise ValueError(f"Unsupported file format: {suffix}. Supported: .parquet, .csv")
+        
+        logger.info(f"Loaded {len(df)} rows with columns: {list(df.columns)}")
+        
+        # Normalize column names
+        df = self._normalize_column_names(df)
+        
+        # Validate required columns
+        self._validate_required_columns(df)
+        
+        # Parse timestamp
+        df = self._parse_timestamp(df)
+        
+        # Add missing identifiers
+        df = self._add_missing_identifiers(df)
+        
+        # Add missing altitude
+        df = self._add_missing_altitude(df)
+        
+        logger.info(f"Processed {len(df)} trajectory points for {df['icao24'].nunique()} aircraft")
         
         return df
+    
+    def load_parquet(self, file_path: Union[str, Path]) -> pd.DataFrame:
+        """
+        Load a parquet file (legacy method, redirects to load_file).
+        
+        Args:
+            file_path: Path to parquet file
+            
+        Returns:
+            DataFrame with trajectory data
+        """
+        return self.load_file(file_path)
     
     def get_trajectories_by_aircraft(
         self, 
@@ -245,9 +439,12 @@ class TrajectoryLoader:
     
     def list_available_files(self) -> List[Path]:
         """
-        List all available parquet files in the data directory.
+        List all available parquet and CSV files in the data directory.
         
         Returns:
-            List of parquet file paths
+            List of trajectory file paths
         """
-        return list(self.data_dir.glob("*.parquet"))
+        files = []
+        files.extend(self.data_dir.glob("*.parquet"))
+        files.extend(self.data_dir.glob("*.csv"))
+        return sorted(files)

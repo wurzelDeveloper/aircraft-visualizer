@@ -6,7 +6,7 @@ A real-time airspace visualization system using Python backend and CesiumJS fron
 
 - **Static Airspace Data**: Visualize airspace structures from OpenAIP (control zones, airports, runways, etc.)
 - **Instrument Procedures**: Display SIDs, STARs, and approach procedures (if available)
-- **Trajectory Playback**: Load and visualize aircraft trajectories from Parquet files
+- **Trajectory Playback**: Load and visualize aircraft trajectories from Parquet or CSV files
 - **Real-time Streaming**: WebSocket-based API for live aircraft position updates
 - **Extensible Architecture**: Ready for RabbitMQ integration for live data feeds
 
@@ -16,7 +16,7 @@ A real-time airspace visualization system using Python backend and CesiumJS fron
 - **Frontend**: Standalone web application using CesiumJS for 3D globe visualization
 - **Data Sources**: 
   - OpenAIP for static airspace data
-  - Parquet files for historical trajectories
+  - Parquet/CSV files for historical trajectories
   - WebSocket/RabbitMQ for live data (future)
 
 ## Project Structure
@@ -30,7 +30,7 @@ airspace-visualizer/
 │   └── utils/          # Utility functions
 ├── data/
 │   ├── cache/          # Cached OpenAIP data
-│   └── trajectories/   # Parquet trajectory files
+│   └── trajectories/   # Trajectory files (Parquet/CSV)
 ├── frontend/
 │   ├── index.html      # Main web application
 │   ├── js/             # JavaScript modules
@@ -116,7 +116,34 @@ Edit `config.yaml` to customize:
 
 ### Loading Trajectory Data
 
-Place your Parquet files in `data/trajectories/` and load them via the web interface or API.
+Place your trajectory files in `data/trajectories/` and load them via the web interface or API.
+
+**Supported Formats:**
+- **Parquet files** (`.parquet`)
+- **CSV files** (`.csv`)
+
+**Required Columns** (column names are case-insensitive and flexible):
+- **Timestamp**: `timestamp`, `time`, `datetime`, `date_time`, or `t`
+- **Aircraft ID**: `icao24`, `icao`, `hex`, `callsign`, `flight`, or `aircraft_id`
+- **Position**: `latitude`/`lat` and `longitude`/`lon`/`long`/`lng`
+- **Altitude**: `altitude`/`alt` or `geoaltitude`/`geo_altitude`
+
+**Optional Columns** (enhance visualization):
+- `callsign`, `groundspeed`, `track`/`heading`, `vertical_rate`, `onground`
+
+**Example CSV Format:**
+```csv
+timestamp,callsign,lat,lon,alt
+2024-01-01T12:00:00,DLH123,52.5200,13.4050,35000
+2024-01-01T12:01:00,DLH123,52.5300,13.4200,35500
+```
+
+Or with numeric Unix timestamps:
+```csv
+time,flight,latitude,longitude,altitude
+1704110400,AFR456,48.8566,2.3522,28000
+1704110460,AFR456,48.8600,2.3600,28500
+```
 
 ### WebSocket API
 

@@ -37,6 +37,10 @@ body {
     z-index: 1000;
     display: flex;
     flex-direction: column;
+    min-width: 280px;
+    min-height: 200px;
+    max-width: 90vw;
+    max-height: 90vh;
 }
 
 .panel-bottom {
@@ -48,6 +52,108 @@ body {
     background: rgba(20, 20, 20, 0.9);
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     flex-shrink: 0;
+    cursor: move;
+    user-select: none;
+    position: relative;
+}
+
+.panel-header::before {
+    content: '⋮⋮';
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 16px;
+    letter-spacing: -2px;
+}
+
+.panel-header:active {
+    cursor: grabbing;
+}
+
+/* Resize handle indicator */
+.panel::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 16px;
+    height: 16px;
+    background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.3) 50%);
+    cursor: nwse-resize;
+    pointer-events: all;
+    z-index: 10;
+}
+
+/* Resize handles */
+.resize-handle {
+    position: absolute;
+    z-index: 10;
+}
+
+.resize-handle-e {
+    right: 0;
+    top: 0;
+    width: 5px;
+    height: 100%;
+    cursor: ew-resize;
+}
+
+.resize-handle-s {
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 5px;
+    cursor: ns-resize;
+}
+
+.resize-handle-se {
+    bottom: 0;
+    right: 0;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+}
+
+.resize-handle-sw {
+    bottom: 0;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    cursor: nesw-resize;
+}
+
+.resize-handle-ne {
+    top: 0;
+    right: 0;
+    width: 16px;
+    height: 16px;
+    cursor: nesw-resize;
+}
+
+.resize-handle-nw {
+    top: 0;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+}
+
+.resize-handle-w {
+    left: 0;
+    top: 0;
+    width: 5px;
+    height: 100%;
+    cursor: ew-resize;
+}
+
+.resize-handle-n {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 5px;
+    cursor: ns-resize;
 }
 
 .panel-header h2 {
@@ -175,6 +281,51 @@ body {
 .form-control:focus {
     outline: none;
     border-color: #00ff00;
+}
+
+/* Drop Zone for File Upload */
+.drop-zone {
+    position: relative;
+    width: 100%;
+}
+
+.drop-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 255, 0, 0.1);
+    border: 2px dashed #00ff00;
+    border-radius: 4px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.drop-overlay.active {
+    display: flex;
+}
+
+.drop-message {
+    color: #00ff00;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+    padding: 12px;
+    background: rgba(0, 0, 0, 0.8);
+    border-radius: 4px;
+}
+
+.drop-zone.drag-over .drop-overlay {
+    display: flex;
+}
+
+.drop-zone.drag-over select {
+    border-color: #00ff00;
+    box-shadow: 0 0 8px rgba(0, 255, 0, 0.3);
 }
 
 /* Buttons */
@@ -339,19 +490,20 @@ body {
     font-weight: 600;
 }
 
-/* Info Panel */
+/* Info Panel - Hover Tooltip */
 .info-panel {
-    position: absolute;
-    bottom: 20px;
-    right: 20px;
-    max-width: 400px;
-    background: rgba(30, 30, 30, 0.95);
-    border-radius: 8px;
-    padding: 16px;
+    position: fixed;
+    background: rgba(20, 20, 20, 0.98);
+    border: 1px solid rgba(100, 150, 255, 0.3);
+    border-radius: 6px;
+    padding: 12px;
     color: #fff;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
-    z-index: 1000;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+    z-index: 10000;
+    pointer-events: none;
     display: none;
+    max-width: 350px;
+    min-width: 200px;
 }
 
 .info-panel.visible {
@@ -359,42 +511,47 @@ body {
 }
 
 #infoContent {
-    font-size: 13px;
-    line-height: 1.6;
+    font-size: 12px;
+    line-height: 1.5;
 }
 
 #infoContent h4 {
-    margin-bottom: 8px;
+    margin: 0 0 8px 0;
     color: #00ff00;
+    font-size: 13px;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(100, 150, 255, 0.3);
+    padding-bottom: 4px;
 }
 
 #infoContent .info-row {
     display: flex;
     justify-content: space-between;
-    padding: 4px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    gap: 12px;
+    padding: 3px 0;
 }
 
-#infoContent .info-row:last-child {
-    border-bottom: none;
-}
-
-#infoContent .label {
+#infoContent .info-label {
     color: #aaa;
+    font-size: 11px;
+    flex-shrink: 0;
 }
 
-#infoContent .value {
+#infoContent .info-value {
     color: #fff;
-    font-weight: 600;
+    font-weight: 500;
+    text-align: right;
+    word-break: break-word;
 }
 
 /* Right Panel (Airspace Management) */
 .panel-right {
-    left: 20px;
-    right: auto;
-    top: auto;
-    bottom: 20px;
-    max-height: 400px;
+    left: auto;
+    right: 20px;
+    top: 20px;
+    bottom: auto;
+    width: 320px;
+    height: calc(70vh - 40px);
     z-index: 999;
 }
 
@@ -404,6 +561,60 @@ body {
 
 .panel-right.collapsed .panel-content {
     display: none !important;
+}
+
+/* Aircraft List */
+.aircraft-list {
+    max-height: calc(100vh - 250px);
+    overflow-y: auto;
+}
+
+.aircraft-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.aircraft-list::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.aircraft-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 4px;
+}
+
+.aircraft-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+    margin-bottom: 4px;
+    transition: background 0.2s;
+}
+
+.aircraft-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.aircraft-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.aircraft-item label {
+    flex: 1;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.4;
+    display: block;
+    word-wrap: break-word;
+}
+
+.aircraft-item label:hover {
+    color: #00ff00;
 }
 
 /* Airspace List */

@@ -9,11 +9,12 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Union
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, WebSocket, UploadFile, File, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 import uvicorn
 import uuid
+import shutil
 
 from backend.api.websocket_manager import ConnectionManager
 from backend.api.websocket_handler import WebSocketHandler
@@ -150,6 +151,52 @@ async def get_info() -> Dict[str, Any]:
         "available_trajectories": [str(f.name) for f in available_trajectories],
         "active_connections": connection_manager.get_connection_count()
     }
+
+
+@app.post("/api/upload_trajectory")
+async def upload_trajectory(file: UploadFile = File(...)) -> Dict[str, Any]:
+    """
+    Upload a trajectory file (Parquet or CSV).
+    
+    Args:
+        file: Uploaded file (must be .parquet or .csv)
+        
+    Returns:
+        Dict with filename and status
+    """
+    # Validate file type
+    filename = file.filename.lower()
+    if not (filename.endswith('.parquet') or filename.endswith('.csv')):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid file type. Only .parquet and .csv files are supported."
+        )
+    
+    # Create trajectory directory if it doesn't exist
+    trajectory_dir = Path(config['trajectories']['data_dir'])
+    trajectory_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Save uploaded file
+    file_path = trajectory_dir / file.filename
+    
+    try:
+        with file_path.open('wb') as f:
+            shutil.copyfileobj(file.file, f)
+        
+        logger.info(f"Uploaded trajectory file: {file.filename} ({file_path.stat().st_size} bytes)")
+        
+        return {
+            "status": "success",
+            "filename": file.filename,
+            "size": file_path.stat().st_size,
+            "path": str(file_path)
+        }
+        
+    except Exception as e:
+        logger.error(f"Error uploading file: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to upload file: {str(e)}")
+    finally:
+        file.file.close()
 
 
 @app.websocket("/ws")

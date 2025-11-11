@@ -86,9 +86,16 @@
                 <div class="section">
                     <h3>Trajectories</h3>
                     <div class="form-group">
-                        <select id="trajectoryFiles" class="form-control">
-                            <option value="">Select trajectory file...</option>
-                        </select>
+                        <div id="trajectoryDropZone" class="drop-zone">
+                            <select id="trajectoryFiles" class="form-control">
+                                <option value="">Select trajectory file or drag & drop...</option>
+                            </select>
+                            <div id="dropOverlay" class="drop-overlay">
+                                <div class="drop-message">
+                                    📁 Drop file here
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Visualization Mode:</label>
@@ -164,6 +171,46 @@
                 <!-- Airspace List -->
                 <div class="section">
                     <div id="airspaceList" class="airspace-list">
+                        <!-- Dynamically populated -->
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Aircraft Management Panel -->
+        <div id="aircraftPanel" class="panel panel-right">
+            <div class="panel-header">
+                <h2>Aircraft <span id="aircraftVisibleCount" class="count"></span></h2>
+            </div>
+            
+            <div class="panel-content">
+                <!-- Track Size Control -->
+                <div class="section">
+                    <h3>Track Size</h3>
+                    <div class="form-group">
+                        <label>Width: <span id="trackWidthValue">4.5px</span></label>
+                        <input type="range" id="trackWidth" min="1" max="10" step="0.5" value="4.5" class="slider">
+                    </div>
+                </div>
+                
+                <!-- Search -->
+                <div class="section">
+                    <input type="text" id="aircraftSearch" placeholder="Search aircraft..." class="form-control">
+                </div>
+                
+                <!-- Select All/None -->
+                <div class="section">
+                    <div class="checkbox-group">
+                        <label>
+                            <input type="checkbox" id="selectAllAircraft" checked>
+                            <span>Select All</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Aircraft List -->
+                <div class="section">
+                    <div id="aircraftList" class="aircraft-list">
                         <!-- Dynamically populated -->
                     </div>
                 </div>
