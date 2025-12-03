@@ -97,7 +97,10 @@ class AirspaceVisualizer {
             aircraftVisibleCount: document.getElementById('aircraftVisibleCount'),
             selectAllAircraft: document.getElementById('selectAllAircraft'),
             trackWidth: document.getElementById('trackWidth'),
-            trackWidthValue: document.getElementById('trackWidthValue')
+            trackWidthValue: document.getElementById('trackWidthValue'),
+            saveConfigBtn: document.getElementById('saveConfigBtn'),
+            loadConfigBtn: document.getElementById('loadConfigBtn'),
+            configFileInput: document.getElementById('configFileInput')
         };
     }
 
@@ -187,6 +190,28 @@ class AirspaceVisualizer {
         
         // Setup drag-and-drop for trajectory files
         this.setupFileDropZone();
+        
+        // Configuration
+        if (this.elements.saveConfigBtn) {
+            this.elements.saveConfigBtn.addEventListener('click', () => {
+                this.saveConfiguration();
+            });
+        }
+        
+        if (this.elements.loadConfigBtn) {
+            this.elements.loadConfigBtn.addEventListener('click', () => {
+                this.elements.configFileInput.click();
+            });
+        }
+        
+        if (this.elements.configFileInput) {
+            this.elements.configFileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    this.loadConfiguration(e.target.files[0]);
+                    e.target.value = ''; // Reset
+                }
+            });
+        }
     }
     
     setupFileDropZone() {
@@ -294,6 +319,152 @@ class AirspaceVisualizer {
         } finally {
             this.elements.loadTrajectory.disabled = false;
             this.elements.loadTrajectory.textContent = 'Load';
+        }
+    }
+
+    getCurrentConfiguration() {
+        // Camera state
+        const camera = this.viewer.camera;
+        const position = camera.position;
+        const heading = camera.heading;
+        const pitch = camera.pitch;
+        const roll = camera.roll;
+        
+        // Airspace visibility
+        const airspaces = Array.from(this.airspaceVisibility.entries())
+            .filter(([id, visible]) => visible)
+            .map(([id]) => id);
+            
+        // Aircraft visibility
+        const aircraft = Array.from(this.aircraftVisibility.entries())
+            .filter(([callsign, visible]) => visible)
+            .map(([callsign]) => callsign);
+            
+        return {
+            camera: {
+                position: { x: position.x, y: position.y, z: position.z },
+                orientation: { heading, pitch, roll }
+            },
+            airspaces: airspaces,
+            aircraft: aircraft,
+            trajectoryFile: this.currentTrajectoryFile,
+            settings: {
+                trackWidth: this.trackWidth,
+                heightScale: this.heightScale,
+                playbackSpeed: parseFloat(this.elements.playbackSpeed.value),
+                vizMode: document.querySelector('input[name="vizMode"]:checked')?.value || 'static'
+            }
+        };
+    }
+    
+    saveConfiguration() {
+        const config = this.getCurrentConfiguration();
+        const json = JSON.stringify(config, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'airspace_config.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+    
+    loadConfiguration(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const config = JSON.parse(e.target.result);
+                this.applyConfiguration(config);
+            } catch (err) {
+                console.error('Error parsing configuration:', err);
+                alert('Invalid configuration file');
+            }
+        };
+        reader.readAsText(file);
+    }
+    
+    applyConfiguration(config) {
+        console.log('Applying configuration:', config);
+        
+        // Apply settings
+        if (config.settings) {
+            if (config.settings.trackWidth !== undefined) {
+                this.trackWidth = config.settings.trackWidth;
+                this.elements.trackWidth.value = this.trackWidth;
+                this.elements.trackWidthValue.textContent = `${this.trackWidth}px`;
+                this.updateTrackWidth();
+            }
+            
+            if (config.settings.heightScale !== undefined) {
+                this.heightScale = config.settings.heightScale;
+                this.elements.heightScale.value = this.heightScale;
+                this.elements.heightScaleValue.textContent = `${this.heightScale}x`;
+                this.updateHeightScale();
+            }
+            
+            if (config.settings.playbackSpeed !== undefined) {
+                this.elements.playbackSpeed.value = config.settings.playbackSpeed;
+                this.elements.speedValue.textContent = `${config.settings.playbackSpeed}x`;
+            }
+            
+            if (config.settings.vizMode) {
+                const radio = document.querySelector(`input[name="vizMode"][value="${config.settings.vizMode}"]`);
+                if (radio) radio.checked = true;
+            }
+        }
+        
+        // Apply camera
+        if (config.camera && this.viewer) {
+            this.viewer.camera.flyTo({
+                destination: new Cesium.Cartesian3(
+                    config.camera.position.x,
+                    config.camera.position.y,
+                    config.camera.position.z
+                ),
+                orientation: {
+                    heading: config.camera.orientation.heading,
+                    pitch: config.camera.orientation.pitch,
+                    roll: config.camera.orientation.roll
+                },
+                duration: 1.0
+            });
+        }
+        
+        // Apply airspaces
+        if (config.airspaces) {
+            this.airspaceVisibility.forEach((v, id) => {
+                const shouldBeVisible = config.airspaces.includes(id);
+                if (v !== shouldBeVisible) {
+                    this.toggleAirspace(id, shouldBeVisible);
+                }
+            });
+            this.updateAirspaceList(); 
+        }
+        
+        // Apply aircraft
+        if (config.aircraft) {
+            this.aircraftVisibility.forEach((v, callsign) => {
+                const shouldBeVisible = config.aircraft.includes(callsign);
+                if (v !== shouldBeVisible) {
+                    this.toggleAircraft(callsign, shouldBeVisible);
+                }
+            });
+            this.updateAircraftList();
+        }
+        
+        // Load trajectory file
+        if (config.trajectoryFile && config.trajectoryFile !== this.currentTrajectoryFile) {
+            const options = Array.from(this.elements.trajectoryFiles.options).map(o => o.value);
+            if (options.includes(config.trajectoryFile)) {
+                this.elements.trajectoryFiles.value = config.trajectoryFile;
+                this.currentTrajectoryFile = config.trajectoryFile;
+                this.loadTrajectory();
+            } else {
+                console.warn(`Trajectory file ${config.trajectoryFile} not found in available files.`);
+            }
         }
     }
 
@@ -545,6 +716,45 @@ class AirspaceVisualizer {
         this.ws.on('trajectory_data', (data) => this.handleTrajectoryData(data));
         this.ws.on('position_update', (data) => this.handlePositionUpdate(data));
         this.ws.on('error', (data) => this.handleError(data));
+        
+        // Remote control handlers
+        this.ws.on('set_camera', (data) => {
+            if (this.viewer && data.position && data.orientation) {
+                this.viewer.camera.flyTo({
+                    destination: new Cesium.Cartesian3(
+                        data.position.x, data.position.y, data.position.z
+                    ),
+                    orientation: data.orientation,
+                    duration: 1.0
+                });
+            }
+        });
+        
+        this.ws.on('set_airspaces', (data) => {
+            if (data.visible_ids) {
+                this.airspaceVisibility.forEach((v, id) => {
+                    const shouldBeVisible = data.visible_ids.includes(id);
+                    if (v !== shouldBeVisible) {
+                        this.toggleAirspace(id, shouldBeVisible);
+                    }
+                });
+                this.updateAirspaceList();
+            }
+        });
+        
+        this.ws.on('set_aircraft', (data) => {
+            if (data.visible_callsigns) {
+                this.aircraftVisibility.forEach((v, callsign) => {
+                    const shouldBeVisible = data.visible_callsigns.includes(callsign);
+                    if (v !== shouldBeVisible) {
+                        this.toggleAircraft(callsign, shouldBeVisible);
+                    }
+                });
+                this.updateAircraftList();
+            }
+        });
+        
+        this.ws.on('set_config', (data) => this.applyConfiguration(data));
 
         this.ws.connect();
 
@@ -1863,6 +2073,7 @@ class AirspaceVisualizer {
      */
     detectEntityType(entity, properties) {
         if (entity.polygon) return 'airspace';
+
         if (entity.polyline && properties.icao24) return 'trajectory';
         if (entity.billboard || entity.model) return 'aircraft';
         return 'unknown';
@@ -2019,6 +2230,7 @@ class AirspaceVisualizer {
      */
     getAltitudeUnitString(unit) {
         switch(unit) {
+
             case 0:
             case 1:
                 return 'ft';

@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Union
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, UploadFile, File, HTTPException
+from fastapi import FastAPI, WebSocket, UploadFile, File, HTTPException, Body
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 import uvicorn
@@ -197,6 +197,62 @@ async def upload_trajectory(file: UploadFile = File(...)) -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Failed to upload file: {str(e)}")
     finally:
         file.file.close()
+
+
+@app.post("/api/view/camera")
+async def set_camera(
+    position: Dict[str, float] = Body(..., description="Camera position (x, y, z)"),
+    orientation: Dict[str, float] = Body(..., description="Camera orientation (heading, pitch, roll)")
+):
+    """Set camera position and orientation."""
+    await connection_manager.broadcast({
+        "type": "set_camera",
+        "data": {
+            "position": position,
+            "orientation": orientation
+        }
+    })
+    return {"status": "success"}
+
+
+@app.post("/api/view/airspaces")
+async def set_airspaces(
+    visible_ids: list[str] = Body(..., description="List of airspace IDs to show")
+):
+    """Set visible airspaces."""
+    await connection_manager.broadcast({
+        "type": "set_airspaces",
+        "data": {
+            "visible_ids": visible_ids
+        }
+    })
+    return {"status": "success"}
+
+
+@app.post("/api/view/aircraft")
+async def set_aircraft(
+    visible_callsigns: list[str] = Body(..., description="List of aircraft callsigns to show")
+):
+    """Set visible aircraft."""
+    await connection_manager.broadcast({
+        "type": "set_aircraft",
+        "data": {
+            "visible_callsigns": visible_callsigns
+        }
+    })
+    return {"status": "success"}
+
+
+@app.post("/api/view/config")
+async def set_config(
+    config: Dict[str, Any] = Body(..., description="Full configuration object")
+):
+    """Apply full configuration."""
+    await connection_manager.broadcast({
+        "type": "set_config",
+        "data": config
+    })
+    return {"status": "success"}
 
 
 @app.websocket("/ws")
