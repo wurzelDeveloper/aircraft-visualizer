@@ -20,9 +20,10 @@
         <div id="cesiumContainer"></div>
         
         <!-- Control Panel -->
-        <div id="controlPanel" class="panel">
+        <div id="controlPanel" class="panel panel-toggleable" data-panel-id="control">
             <div class="panel-header">
                 <h2>Airspace Visualizer</h2>
+                <button class="panel-close-btn" title="Close Panel">×</button>
             </div>
             
             <div class="panel-content">>
@@ -167,9 +168,10 @@
         </div>
         
         <!-- Airspace Management Panel -->
-        <div id="airspacePanel" class="panel panel-bottom">
+        <div id="airspacePanel" class="panel panel-bottom panel-toggleable" data-panel-id="airspace">
             <div class="panel-header">
                 <h2>Airspace Management <span id="airspaceVisibleCount" class="count"></span></h2>
+                <button class="panel-close-btn" title="Close Panel">×</button>
             </div>
             
             <div class="panel-content">
@@ -188,9 +190,10 @@
         </div>
         
         <!-- Aircraft Management Panel -->
-        <div id="aircraftPanel" class="panel panel-right">
+        <div id="aircraftPanel" class="panel panel-right panel-toggleable" data-panel-id="aircraft">
             <div class="panel-header">
                 <h2>Aircraft <span id="aircraftVisibleCount" class="count"></span></h2>
+                <button class="panel-close-btn" title="Close Panel">×</button>
             </div>
             
             <div class="panel-content">
@@ -222,6 +225,39 @@
                 <div class="section">
                     <div id="aircraftList" class="aircraft-list">
                         <!-- Dynamically populated -->
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- KML Layers Panel -->
+        <div id="kmlPanel" class="panel panel-bottom-right panel-toggleable" data-panel-id="kml">
+            <div class="panel-header">
+                <h2>KML Layers <span id="kmlLayerCount" class="count">0</span></h2>
+                <button class="panel-close-btn" title="Close Panel">×</button>
+            </div>
+            
+            <div class="panel-content">
+                <!-- Add KML Layer -->
+                <div class="section">
+                    <h3>Add KML Layer</h3>
+                    <div class="form-group">
+                        <input type="text" id="kmlUrlInput" placeholder="Enter KML/KMZ URL..." class="form-control">
+                        <button id="loadKmlUrlBtn" class="btn btn-primary" style="margin-top: 8px; width: 100%;">Load from URL</button>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label class="btn btn-secondary" style="width: 100%; text-align: center; cursor: pointer;">
+                            <input type="file" id="kmlFileInput" accept=".kml,.kmz" style="display: none;">
+                            📁 Load from File
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- KML Layers List -->
+                <div class="section">
+                    <h3>Loaded Layers</h3>
+                    <div id="kmlLayerList" class="kml-layer-list">
+                        <div class="empty-state">No KML layers loaded</div>
                     </div>
                 </div>
             </div>

@@ -48,7 +48,15 @@ class AirspaceVisualizer {
         // Aircraft management
         this.aircraftVisibility = new Map(); // callsign -> boolean
         this.trajectoryAircraft = new Set(); // Set of callsigns from loaded trajectories
+        
+        // Panel state management
+        this.panelStates = this.loadPanelStates();
+        this.panelToggles = new Map(); // panel-id -> button element
         this.trackWidth = 4.5; // Default track width
+        
+        // KML layers management
+        this.kmlLayers = new Map(); // layer-id -> { dataSource, name, source, visible }
+        this.kmlLayerCounter = 0;
         
         // Selection management
         this.selectedEntity = null; // Currently selected entity
@@ -100,7 +108,12 @@ class AirspaceVisualizer {
             trackWidthValue: document.getElementById('trackWidthValue'),
             saveConfigBtn: document.getElementById('saveConfigBtn'),
             loadConfigBtn: document.getElementById('loadConfigBtn'),
-            configFileInput: document.getElementById('configFileInput')
+            configFileInput: document.getElementById('configFileInput'),
+            kmlUrlInput: document.getElementById('kmlUrlInput'),
+            loadKmlUrlBtn: document.getElementById('loadKmlUrlBtn'),
+            kmlFileInput: document.getElementById('kmlFileInput'),
+            kmlLayerList: document.getElementById('kmlLayerList'),
+            kmlLayerCount: document.getElementById('kmlLayerCount')
         };
     }
 
@@ -208,6 +221,38 @@ class AirspaceVisualizer {
             this.elements.configFileInput.addEventListener('change', (e) => {
                 if (e.target.files.length > 0) {
                     this.loadConfiguration(e.target.files[0]);
+                    e.target.value = ''; // Reset
+                }
+            });
+        }
+        
+        // KML layer controls
+        if (this.elements.loadKmlUrlBtn) {
+            this.elements.loadKmlUrlBtn.addEventListener('click', () => {
+                const url = this.elements.kmlUrlInput.value.trim();
+                if (url) {
+                    this.loadKmlFromUrl(url);
+                    this.elements.kmlUrlInput.value = '';
+                }
+            });
+        }
+        
+        if (this.elements.kmlUrlInput) {
+            this.elements.kmlUrlInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    const url = this.elements.kmlUrlInput.value.trim();
+                    if (url) {
+                        this.loadKmlFromUrl(url);
+                        this.elements.kmlUrlInput.value = '';
+                    }
+                }
+            });
+        }
+        
+        if (this.elements.kmlFileInput) {
+            this.elements.kmlFileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    this.loadKmlFromFile(e.target.files[0]);
                     e.target.value = ''; // Reset
                 }
             });
@@ -477,8 +522,163 @@ class AirspaceVisualizer {
         // Setup UI event handlers
         this.setupEventListeners();
         
+        // Setup panel toggle buttons and restore states
+        this.setupPanelToggles();
+        
         // Make panels draggable
         this.makePanelsDraggable();
+        
+        // Restore panel states after a short delay to ensure viewer is ready
+        setTimeout(() => this.restorePanelStates(), 500);
+    }
+    
+    loadPanelStates() {
+        const savedStates = localStorage.getItem('airspace-visualizer-panel-states');
+        if (savedStates) {
+            try {
+                return JSON.parse(savedStates);
+            } catch (e) {
+                console.warn('Failed to parse saved panel states:', e);
+            }
+        }
+        return {
+            control: { visible: true, x: 20, y: 20, width: 320, height: null },
+            airspace: { visible: true, x: 20, y: null, width: 320, height: null },
+            aircraft: { visible: true, x: null, y: 20, width: 320, height: null },
+            kml: { visible: false, x: null, y: null, width: 360, height: null }
+        };
+    }
+    
+    savePanelStates() {
+        localStorage.setItem('airspace-visualizer-panel-states', JSON.stringify(this.panelStates));
+    }
+    
+    setupPanelToggles() {
+        // Wait for viewer to be initialized
+        const checkViewer = setInterval(() => {
+            if (this.viewer) {
+                clearInterval(checkViewer);
+                this.createPanelToggleButtons();
+            }
+        }, 100);
+        
+        // Setup close button handlers
+        document.querySelectorAll('.panel-close-btn').forEach(btn => {
+            const panel = btn.closest('.panel');
+            const panelId = panel.dataset.panelId;
+            
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.togglePanel(panelId, false);
+            });
+        });
+    }
+    
+    createPanelToggleButtons() {
+        const toolbar = document.querySelector('.cesium-viewer-toolbar');
+        if (!toolbar) {
+            console.warn('Cesium toolbar not found');
+            return;
+        }
+        
+        const panels = [
+            { id: 'control', label: 'Visualizer', icon: '⚙' },
+            { id: 'airspace', label: 'Airspaces', icon: '🗺' },
+            { id: 'aircraft', label: 'Aircraft', icon: '✈' },
+            { id: 'kml', label: 'KML', icon: '📍' }
+        ];
+        
+        panels.forEach(panelConfig => {
+            const button = document.createElement('button');
+            button.className = 'cesium-button cesium-toolbar-button panel-toggle-button';
+            button.title = `Toggle ${panelConfig.label} Panel`;
+            button.innerHTML = `<span>${panelConfig.icon}</span>`;
+            
+            const isVisible = this.panelStates[panelConfig.id]?.visible !== false;
+            if (isVisible) {
+                button.classList.add('active');
+            }
+            
+            button.addEventListener('click', () => {
+                const newState = !button.classList.contains('active');
+                this.togglePanel(panelConfig.id, newState);
+            });
+            
+            this.panelToggles.set(panelConfig.id, button);
+            toolbar.appendChild(button);
+        });
+    }
+    
+    togglePanel(panelId, visible) {
+        const panel = document.querySelector(`[data-panel-id="${panelId}"]`);
+        const button = this.panelToggles.get(panelId);
+        
+        if (!panel) return;
+        
+        // Ensure panel state exists
+        if (!this.panelStates[panelId]) {
+            this.panelStates[panelId] = { visible: true, x: null, y: null, width: null, height: null };
+        }
+        
+        if (visible) {
+            panel.classList.remove('panel-hidden');
+            if (button) button.classList.add('active');
+            this.panelStates[panelId].visible = true;
+        } else {
+            // Save current position and size before hiding
+            this.savePanelPosition(panelId, panel);
+            panel.classList.add('panel-hidden');
+            if (button) button.classList.remove('active');
+            this.panelStates[panelId].visible = false;
+        }
+        
+        this.savePanelStates();
+    }
+    
+    savePanelPosition(panelId, panel) {
+        // Ensure panel state exists
+        if (!this.panelStates[panelId]) {
+            this.panelStates[panelId] = { visible: true, x: null, y: null, width: null, height: null };
+        }
+        
+        const state = this.panelStates[panelId];
+        
+        // Save position (use computed values if inline styles aren't set)
+        const computedStyle = window.getComputedStyle(panel);
+        state.x = panel.style.left ? parseInt(panel.style.left) : parseInt(computedStyle.left);
+        state.y = panel.style.top ? parseInt(panel.style.top) : parseInt(computedStyle.top);
+        state.width = panel.offsetWidth;
+        state.height = panel.offsetHeight;
+    }
+    
+    restorePanelStates() {
+        Object.entries(this.panelStates).forEach(([panelId, state]) => {
+            const panel = document.querySelector(`[data-panel-id="${panelId}"]`);
+            if (!panel) return;
+            
+            // Restore visibility
+            if (state.visible === false) {
+                panel.classList.add('panel-hidden');
+                const button = this.panelToggles.get(panelId);
+                if (button) button.classList.remove('active');
+            }
+            
+            // Restore position and size
+            if (state.x !== null && state.x !== undefined) {
+                panel.style.left = state.x + 'px';
+                panel.style.right = 'auto';
+            }
+            if (state.y !== null && state.y !== undefined) {
+                panel.style.top = state.y + 'px';
+                panel.style.bottom = 'auto';
+            }
+            if (state.width) {
+                panel.style.width = state.width + 'px';
+            }
+            if (state.height) {
+                panel.style.height = state.height + 'px';
+            }
+        });
     }
     
     makePanelsDraggable() {
@@ -496,6 +696,11 @@ class AirspaceVisualizer {
             let initialY;
             
             header.addEventListener('mousedown', (e) => {
+                // Don't drag if clicking on close button or other interactive elements
+                if (e.target.classList.contains('panel-close-btn')) {
+                    return;
+                }
+                
                 // Only drag on header, not on child elements
                 if (e.target === header || e.target.tagName === 'H2') {
                     isDragging = true;
@@ -529,6 +734,13 @@ class AirspaceVisualizer {
                 if (isDragging) {
                     isDragging = false;
                     panel.style.zIndex = 1000; // Reset z-index
+                    
+                    // Save position after drag
+                    const panelId = panel.dataset.panelId;
+                    if (panelId) {
+                        this.savePanelPosition(panelId, panel);
+                        this.savePanelStates();
+                    }
                 }
             });
         });
@@ -610,7 +822,16 @@ class AirspaceVisualizer {
             });
             
             document.addEventListener('mouseup', () => {
-                isResizing = false;
+                if (isResizing) {
+                    isResizing = false;
+                    
+                    // Save size after resize
+                    const panelId = panel.dataset.panelId;
+                    if (panelId) {
+                        this.savePanelPosition(panelId, panel);
+                        this.savePanelStates();
+                    }
+                }
             });
         });
     }
@@ -804,6 +1025,12 @@ class AirspaceVisualizer {
             if (data.dark_mode) {
                 this.elements.darkMode.checked = true;
                 this.toggleDarkMode(true);
+            }
+            
+            // Load KML layers from config after viewer is initialized
+            if (data.kml_layers && data.kml_layers.length > 0) {
+                // Wait a bit for viewer to be fully initialized
+                setTimeout(() => this.loadConfiguredKmlLayers(data.kml_layers), 1000);
             }
         }
 
@@ -2284,6 +2511,230 @@ class AirspaceVisualizer {
             const fps = Math.round(1000 / this.viewer.scene.frameState.time);
             this.elements.fps.textContent = isFinite(fps) ? fps : 60;
         }, 1000);
+    }
+
+    // KML Layer Management
+    async loadConfiguredKmlLayers(layers) {
+        console.log('Loading configured KML layers:', layers);
+        
+        for (const layer of layers) {
+            try {
+                if (layer.url) {
+                    // Load from URL
+                    await this.loadKmlFromUrl(layer.url, layer.name, false);
+                } else if (layer.file) {
+                    // Load from local file (served by backend)
+                    const url = `/api/kml/${layer.file}`;
+                    await this.loadKmlFromUrl(url, layer.name, false);
+                }
+            } catch (error) {
+                console.error(`Failed to load KML layer:`, layer, error);
+            }
+        }
+        
+        // Update UI after all layers loaded
+        this.updateKmlLayerList();
+    }
+    
+    async loadKmlFromUrl(url, customName = null, zoomToLayer = true) {
+        try {
+            const layerId = `kml-${++this.kmlLayerCounter}`;
+            
+            // Load KML data source
+            const dataSource = await Cesium.KmlDataSource.load(url, {
+                camera: this.viewer.camera,
+                canvas: this.viewer.canvas,
+                clampToGround: true
+            });
+            
+            // Add to viewer
+            await this.viewer.dataSources.add(dataSource);
+            
+            // Get name: use custom name, then data source name, then extract from URL
+            const name = customName || dataSource.name || this.extractNameFromUrl(url);
+            
+            // Store layer info
+            this.kmlLayers.set(layerId, {
+                dataSource: dataSource,
+                name: name,
+                source: url,
+                visible: true
+            });
+            
+            // Update UI
+            this.updateKmlLayerList();
+            
+            // Zoom to layer if requested
+            if (zoomToLayer) {
+                this.viewer.flyTo(dataSource);
+            }
+            
+            console.log(`Loaded KML layer: ${name}`);
+        } catch (error) {
+            console.error('Error loading KML from URL:', error);
+            alert(`Failed to load KML: ${error.message}`);
+        }
+    }
+    
+    async loadKmlFromFile(file) {
+        try {
+            const layerId = `kml-${++this.kmlLayerCounter}`;
+            
+            // Read file as blob
+            const blob = await file.arrayBuffer();
+            const blobUrl = URL.createObjectURL(new Blob([blob]));
+            
+            // Load KML data source
+            const dataSource = await Cesium.KmlDataSource.load(blobUrl, {
+                camera: this.viewer.camera,
+                canvas: this.viewer.canvas,
+                clampToGround: true
+            });
+            
+            // Add to viewer
+            await this.viewer.dataSources.add(dataSource);
+            
+            // Get name from data source or filename
+            const name = dataSource.name || file.name.replace(/\.(kml|kmz)$/i, '');
+            
+            // Store layer info
+            this.kmlLayers.set(layerId, {
+                dataSource: dataSource,
+                name: name,
+                source: file.name,
+                visible: true
+            });
+            
+            // Update UI
+            this.updateKmlLayerList();
+            
+            // Zoom to layer
+            this.viewer.flyTo(dataSource);
+            
+            // Clean up blob URL
+            URL.revokeObjectURL(blobUrl);
+            
+            console.log(`Loaded KML layer from file: ${name}`);
+        } catch (error) {
+            console.error('Error loading KML from file:', error);
+            alert(`Failed to load KML file: ${error.message}`);
+        }
+    }
+    
+    extractNameFromUrl(url) {
+        try {
+            const urlObj = new URL(url);
+            const pathname = urlObj.pathname;
+            const filename = pathname.substring(pathname.lastIndexOf('/') + 1);
+            return filename.replace(/\.(kml|kmz)$/i, '') || 'KML Layer';
+        } catch {
+            return 'KML Layer';
+        }
+    }
+    
+    toggleKmlLayer(layerId, visible) {
+        const layer = this.kmlLayers.get(layerId);
+        if (!layer) return;
+        
+        layer.dataSource.show = visible;
+        layer.visible = visible;
+        this.updateKmlLayerList();
+    }
+    
+    removeKmlLayer(layerId) {
+        const layer = this.kmlLayers.get(layerId);
+        if (!layer) return;
+        
+        // Remove from viewer
+        this.viewer.dataSources.remove(layer.dataSource);
+        
+        // Remove from map
+        this.kmlLayers.delete(layerId);
+        
+        // Update UI
+        this.updateKmlLayerList();
+        
+        console.log(`Removed KML layer: ${layer.name}`);
+    }
+    
+    zoomToKmlLayer(layerId) {
+        const layer = this.kmlLayers.get(layerId);
+        if (!layer) return;
+        
+        this.viewer.flyTo(layer.dataSource);
+    }
+    
+    updateKmlLayerList() {
+        const list = this.elements.kmlLayerList;
+        if (!list) return;
+        
+        // Update count
+        this.elements.kmlLayerCount.textContent = this.kmlLayers.size;
+        
+        // Clear list
+        list.innerHTML = '';
+        
+        if (this.kmlLayers.size === 0) {
+            list.innerHTML = '<div class="empty-state">No KML layers loaded</div>';
+            return;
+        }
+        
+        // Add each layer
+        this.kmlLayers.forEach((layer, layerId) => {
+            const item = document.createElement('div');
+            item.className = 'kml-layer-item';
+            
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = layer.visible;
+            checkbox.addEventListener('change', (e) => {
+                this.toggleKmlLayer(layerId, e.target.checked);
+            });
+            
+            const info = document.createElement('div');
+            info.className = 'layer-info';
+            
+            const name = document.createElement('div');
+            name.className = 'layer-name';
+            name.textContent = layer.name;
+            name.title = layer.name;
+            
+            const source = document.createElement('div');
+            source.className = 'layer-source';
+            source.textContent = layer.source;
+            source.title = layer.source;
+            
+            info.appendChild(name);
+            info.appendChild(source);
+            
+            const actions = document.createElement('div');
+            actions.className = 'layer-actions';
+            
+            const zoomBtn = document.createElement('button');
+            zoomBtn.className = 'btn-icon';
+            zoomBtn.textContent = '🔍';
+            zoomBtn.title = 'Zoom to layer';
+            zoomBtn.addEventListener('click', () => this.zoomToKmlLayer(layerId));
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'btn-icon btn-remove';
+            removeBtn.textContent = '🗑';
+            removeBtn.title = 'Remove layer';
+            removeBtn.addEventListener('click', () => {
+                if (confirm(`Remove layer "${layer.name}"?`)) {
+                    this.removeKmlLayer(layerId);
+                }
+            });
+            
+            actions.appendChild(zoomBtn);
+            actions.appendChild(removeBtn);
+            
+            item.appendChild(checkbox);
+            item.appendChild(info);
+            item.appendChild(actions);
+            
+            list.appendChild(item);
+        });
     }
 }
 

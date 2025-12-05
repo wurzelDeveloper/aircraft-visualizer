@@ -92,7 +92,8 @@ class WebSocketHandler:
                     "dark_mode": self.config.get('cesium', {}).get('dark_mode', False),
                     "default_camera": self.config.get('visualization', {}).get('default_camera', {}),
                     "visualization_settings": self.config.get('visualization', {}),
-                    "airspace_name_filter": self.config.get('openaip', {}).get('airspace_name_filter', [])
+                    "airspace_name_filter": self.config.get('openaip', {}).get('airspace_name_filter', []),
+                    "kml_layers": self.config.get('kml_layers', {}).get('layers', [])
                 }
             )
             await self.manager.send_personal_message(config_msg.model_dump(), client_id)

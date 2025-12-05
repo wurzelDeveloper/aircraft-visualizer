@@ -78,6 +78,18 @@ visualization:
     # Maximum age of position update before removing aircraft (in seconds)
     max_age: 300
 
+# KML Layers (optional)
+kml_layers:
+  # List of KML/KMZ layers to load on startup
+  # Each layer can be either a URL or a local file path
+  layers: []
+  # Examples:
+  #   - url: "https://example.com/airspace.kml"
+  #     name: "Custom Airspace"  # Optional, will use filename if not specified
+  #   - file: "data/kml/sectors.kmz"
+  #     name: "Sectors"
+  #   - url: "https://example.com/routes.kml"
+
 # RabbitMQ integration (optional)
 rabbitmq:
   enabled: false

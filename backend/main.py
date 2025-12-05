@@ -199,6 +199,53 @@ async def upload_trajectory(file: UploadFile = File(...)) -> Dict[str, Any]:
         file.file.close()
 
 
+@app.get("/api/kml/{file_path:path}")
+async def serve_kml_file(file_path: str):
+    """
+    Serve KML/KMZ files from the data/kml directory.
+    
+    Args:
+        file_path: Relative path to KML file within data/kml directory
+        
+    Returns:
+        FileResponse with the KML file
+    """
+    # Security: Ensure path doesn't escape the kml directory
+    if ".." in file_path or file_path.startswith("/"):
+        raise HTTPException(status_code=400, detail="Invalid file path")
+    
+    # Construct full path
+    base_path = Path(__file__).parent.parent / "data" / "kml"
+    full_path = base_path / file_path
+    
+    # Verify file exists and is within the kml directory
+    try:
+        full_path = full_path.resolve()
+        base_path = base_path.resolve()
+        
+        if not str(full_path).startswith(str(base_path)):
+            raise HTTPException(status_code=403, detail="Access denied")
+        
+        if not full_path.exists():
+            raise HTTPException(status_code=404, detail="File not found")
+        
+        # Determine content type
+        content_type = "application/vnd.google-earth.kml+xml"
+        if full_path.suffix.lower() == ".kmz":
+            content_type = "application/vnd.google-earth.kmz"
+        
+        return FileResponse(
+            full_path,
+            media_type=content_type,
+            headers={"Content-Disposition": f'inline; filename="{full_path.name}"'}
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error serving KML file: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.post("/api/view/camera")
 async def set_camera(
     position: Dict[str, float] = Body(..., description="Camera position (x, y, z)"),
