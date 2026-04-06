@@ -138,6 +138,9 @@ frontend_path = Path(__file__).parent.parent / "frontend"
 if frontend_dist_path.exists():
     # Production: serve built files from dist/
     app.mount("/assets", StaticFiles(directory=str(frontend_dist_path / "assets")), name="assets")
+    cesium_path = frontend_dist_path / "cesium"
+    if cesium_path.exists():
+        app.mount("/cesium", StaticFiles(directory=str(cesium_path)), name="cesium")
 elif frontend_path.exists():
     # Fallback: serve raw frontend files (legacy mode)
     app.mount("/static", StaticFiles(directory=str(frontend_path)), name="static")
