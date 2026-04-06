@@ -82,6 +82,67 @@ class AirspaceData(BaseModel):
     metadata: Optional[Dict[str, Any]] = None
 
 
+# ── AIXM-specific models ──
+
+
+class AltitudeConstraint(BaseModel):
+    """Altitude value with unit (FT or FL)."""
+
+    value: float
+    unit: str = "FT"  # FT or FL
+
+
+class ProcedureLeg(BaseModel):
+    """A single leg within a procedure transition."""
+
+    seq: int
+    leg_type: str = ""  # IF, TF, DF, CF, HM, etc.
+    waypoint_name: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    upper_limit: Optional[AltitudeConstraint] = None
+    lower_limit: Optional[AltitudeConstraint] = None
+    altitude_interpretation: Optional[str] = None  # AT, ABOVE_LOWER, BELOW_UPPER, BETWEEN
+    course: Optional[float] = None
+    speed_limit: Optional[float] = None
+    trajectory_coords: Optional[List[List[float]]] = None  # [[lon, lat], ...]
+
+
+class ProcedureTransition(BaseModel):
+    """A transition within a procedure (COMMON, RWY, ENROUTE)."""
+
+    id: str
+    type: str = "COMMON"  # COMMON, RWY, ENROUTE
+    runway: Optional[str] = None
+    legs: List[ProcedureLeg] = []
+
+
+class Procedure(BaseModel):
+    """A SID, STAR, or IAP procedure."""
+
+    uuid: str
+    name: str
+    designator: str
+    type: str  # SID, STAR, IAP
+    airport_uuid: str
+    airport_icao: str
+    runway: Optional[str] = None
+    rnav: bool = False
+    transitions: List[ProcedureTransition] = []
+
+
+class RunwayInfo(BaseModel):
+    """Basic runway information."""
+
+    uuid: str
+    designator: str
+    airport_uuid: str
+    airport_icao: str
+    length: Optional[float] = None
+    width: Optional[float] = None
+    surface: Optional[str] = None
+
+
 class WebSocketMessage(BaseModel):
     """Base WebSocket message structure."""
     

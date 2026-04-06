@@ -1,6 +1,18 @@
 # Airspace Visualizer Configuration Example
 # Copy this file to config.yaml and fill in your API keys
 
+# Data source: "openaip" or "aixm"
+# openaip: uses OpenAIP GeoJSON cache files (default)
+# aixm: uses AIXM 5.1.1 XML files (supports SID/STAR procedures)
+data_source: "openaip"
+
+# AIXM settings (used when data_source is "aixm")
+aixm:
+  # Directory containing AIXM XML files (e.g. from DFS)
+  data_dir: "data/aixm/dfs"
+  # Cache directory for parsed JSON (avoids re-parsing large XML on restart)
+  cache_dir: "data/cache/aixm"
+
 # Server settings
 server:
   host: "0.0.0.0"

@@ -35,6 +35,7 @@ ENV/
 
 # Data and cache
 data/cache/
+data/aixm/
 data/trajectories/*.parquet
 *.parquet
 *.db
@@ -58,3 +59,8 @@ Thumbs.db
 
 # Cesium token (if stored locally)
 frontend/cesium-token.txt
+
+# Node.js / Vite
+node_modules/
+frontend/node_modules/
+frontend/dist/

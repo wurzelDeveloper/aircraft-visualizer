@@ -909,3 +909,131 @@ body {
     color: #666;
     font-size: 13px;
 }
+
+/* ── Procedure Panel ── */
+
+.procedure-tree {
+    max-height: 400px;
+    overflow-y: auto;
+    font-size: 12px;
+}
+
+.proc-runway-group {
+    margin-bottom: 4px;
+}
+
+.proc-runway-header {
+    padding: 4px 8px;
+    background: rgba(255, 255, 255, 0.06);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+    border-radius: 3px;
+    user-select: none;
+}
+
+.proc-runway-header:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.proc-runway-header .collapse-icon {
+    display: inline-block;
+    width: 12px;
+    font-size: 10px;
+}
+
+.proc-runway-content {
+    padding-left: 8px;
+}
+
+.proc-type-group {
+    margin: 2px 0;
+}
+
+.proc-type-header {
+    padding: 2px 4px;
+    font-weight: 500;
+    color: #aaa;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.proc-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 4px 2px 12px;
+    border-radius: 2px;
+}
+
+.proc-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.proc-item input[type="checkbox"] {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.proc-name {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+}
+
+.proc-tag {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.proc-tag.sid {
+    background: rgba(0, 204, 102, 0.2);
+    color: #00CC66;
+}
+
+.proc-tag.star {
+    background: rgba(51, 153, 255, 0.2);
+    color: #3399FF;
+}
+
+.proc-tag.iap {
+    background: rgba(255, 204, 0, 0.2);
+    color: #FFCC00;
+}
+
+.proc-rnav {
+    font-size: 9px;
+    padding: 1px 3px;
+    border-radius: 2px;
+    background: rgba(150, 150, 255, 0.2);
+    color: #aab;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.proc-empty {
+    text-align: center;
+    padding: 12px;
+    color: #666;
+    font-size: 12px;
+}
+
+.btn-small {
+    padding: 4px 8px;
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #ccc;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.btn-small:hover {
+    background: rgba(255, 255, 255, 0.12);
+}

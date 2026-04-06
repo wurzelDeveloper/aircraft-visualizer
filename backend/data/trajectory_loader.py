@@ -275,34 +275,35 @@ class TrajectoryLoader:
             # Sort by timestamp
             group = group.sort_values('timestamp')
             
-            # Convert to list of AircraftPosition
+            # Convert timestamps to float in bulk (vectorized)
+            ts_col = group['timestamp']
+            if hasattr(ts_col.iloc[0], 'timestamp'):
+                group = group.copy()
+                group['timestamp'] = ts_col.apply(lambda t: t.timestamp())
+
+            # Build positions using to_dict (10-100x faster than iterrows)
+            optional_cols = {'onground', 'alert', 'spi', 'squawk'}
+            available_optional = optional_cols & set(group.columns)
+            records = group.to_dict('records')
+
             positions = []
-            for _, row in group.iterrows():
+            for rec in records:
                 try:
-                    # Convert timestamp to Unix timestamp (float)
-                    ts = row['timestamp']
-                    if hasattr(ts, 'timestamp'):
-                        # It's a pandas Timestamp object
-                        timestamp_float = ts.timestamp()
-                    else:
-                        # It's already numeric
-                        timestamp_float = float(ts)
-                    
                     position = AircraftPosition(
-                        timestamp=timestamp_float,
-                        icao24=str(row['icao24']),
-                        latitude=float(row['latitude']),
-                        longitude=float(row['longitude']),
-                        altitude=float(row['altitude']) if pd.notna(row['altitude']) else None,
-                        geoaltitude=float(row['geoaltitude']) if pd.notna(row['geoaltitude']) else None,
-                        groundspeed=float(row['groundspeed']) if pd.notna(row['groundspeed']) else None,
-                        track=float(row['track']) if pd.notna(row['track']) else None,
-                        vertical_rate=float(row['vertical_rate']) if pd.notna(row['vertical_rate']) else None,
-                        callsign=str(row['callsign']).strip() if pd.notna(row['callsign']) else None,
-                        onground=bool(row['onground']) if 'onground' in row and pd.notna(row['onground']) else None,
-                        alert=bool(row['alert']) if 'alert' in row and pd.notna(row['alert']) else None,
-                        spi=bool(row['spi']) if 'spi' in row and pd.notna(row['spi']) else None,
-                        squawk=str(row['squawk']) if 'squawk' in row and pd.notna(row['squawk']) else None
+                        timestamp=float(rec['timestamp']),
+                        icao24=str(rec['icao24']),
+                        latitude=float(rec['latitude']),
+                        longitude=float(rec['longitude']),
+                        altitude=float(rec['altitude']) if pd.notna(rec['altitude']) else None,
+                        geoaltitude=float(rec['geoaltitude']) if pd.notna(rec['geoaltitude']) else None,
+                        groundspeed=float(rec['groundspeed']) if pd.notna(rec['groundspeed']) else None,
+                        track=float(rec['track']) if pd.notna(rec['track']) else None,
+                        vertical_rate=float(rec['vertical_rate']) if pd.notna(rec['vertical_rate']) else None,
+                        callsign=str(rec['callsign']).strip() if pd.notna(rec['callsign']) else None,
+                        onground=bool(rec['onground']) if 'onground' in available_optional and pd.notna(rec['onground']) else None,
+                        alert=bool(rec['alert']) if 'alert' in available_optional and pd.notna(rec['alert']) else None,
+                        spi=bool(rec['spi']) if 'spi' in available_optional and pd.notna(rec['spi']) else None,
+                        squawk=str(rec['squawk']) if 'squawk' in available_optional and pd.notna(rec['squawk']) else None
                     )
                     positions.append(position)
                 except Exception as e:

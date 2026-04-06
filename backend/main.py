@@ -63,18 +63,33 @@ async def lifespan(app: FastAPI):
     
     # Initialize components
     connection_manager = ConnectionManager()
-    openaip_loader = OpenAIPLoader(
-        config['openaip']['cache_dir'],
-        airspace_name_filter=config['openaip'].get('airspace_name_filter', []),
-        reporting_point_airport_filter=config['openaip'].get('reporting_point_airport_filter', [])
-    )
+
+    # Select data source
+    data_source = config.get('data_source', 'openaip')
+    if data_source == 'aixm':
+        from backend.data.aixm_loader import AixmLoader
+        data_loader = AixmLoader(
+            config['aixm']['data_dir'],
+            config['aixm'].get('cache_dir', 'data/cache/aixm'),
+            airspace_name_filter=config.get('openaip', {}).get('airspace_name_filter', []),
+            reporting_point_airport_filter=config.get('openaip', {}).get('reporting_point_airport_filter', []),
+        )
+        logger.info(f"Using AIXM data source: {config['aixm']['data_dir']}")
+    else:
+        data_loader = OpenAIPLoader(
+            config['openaip']['cache_dir'],
+            airspace_name_filter=config['openaip'].get('airspace_name_filter', []),
+            reporting_point_airport_filter=config['openaip'].get('reporting_point_airport_filter', [])
+        )
+        logger.info("Using OpenAIP data source")
+
     trajectory_loader = TrajectoryLoader(
         config['trajectories']['data_dir'],
         config['trajectories'].get('columns')
     )
     ws_handler = WebSocketHandler(
         connection_manager,
-        openaip_loader,
+        data_loader,
         trajectory_loader,
         config
     )
@@ -82,13 +97,17 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("="*50)
     logger.info("Airspace Visualizer API Starting")
+    logger.info(f"Data source: {data_source}")
     logger.info("="*50)
-    logger.info(f"OpenAIP cache: {config['openaip']['cache_dir']}")
-    logger.info(f"Countries: {config['openaip']['countries']}")
+    if data_source == 'aixm':
+        logger.info(f"AIXM data dir: {config['aixm']['data_dir']}")
+    else:
+        logger.info(f"OpenAIP cache: {config['openaip']['cache_dir']}")
+        logger.info(f"Countries: {config['openaip']['countries']}")
     logger.info(f"Trajectory data: {config['trajectories']['data_dir']}")
-    
-    # Check if OpenAIP data exists
-    available_countries = openaip_loader.get_available_countries()
+
+    # Check if data exists
+    available_countries = data_loader.get_available_countries()
     if available_countries:
         logger.info(f"Available OpenAIP data: {available_countries}")
     else:
@@ -111,14 +130,27 @@ app = FastAPI(
 )
 
 # Mount frontend static files
+# In production, serve from frontend/dist/ (Vite build output)
+# In development, use Vite dev server with proxy to this backend
+frontend_dist_path = Path(__file__).parent.parent / "frontend" / "dist"
 frontend_path = Path(__file__).parent.parent / "frontend"
-if frontend_path.exists():
+
+if frontend_dist_path.exists():
+    # Production: serve built files from dist/
+    app.mount("/assets", StaticFiles(directory=str(frontend_dist_path / "assets")), name="assets")
+elif frontend_path.exists():
+    # Fallback: serve raw frontend files (legacy mode)
     app.mount("/static", StaticFiles(directory=str(frontend_path)), name="static")
 
 
 @app.get("/", response_model=None)
 async def root():
     """Serve the main frontend application."""
+    # Try production build first
+    dist_index = frontend_dist_path / "index.html"
+    if dist_index.exists():
+        return FileResponse(dist_index)
+    # Fallback to source index.html
     index_file = frontend_path / "index.html"
     if index_file.exists():
         return FileResponse(index_file)

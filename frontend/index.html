@@ -5,14 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Airspace Visualizer</title>
     
-    <!-- Cesium CSS -->
-    <link href="https://cesium.com/downloads/cesiumjs/releases/1.121/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
-    
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="/static/css/style.css">
-    
-    <!-- Cesium JS -->
-    <script src="https://cesium.com/downloads/cesiumjs/releases/1.121/Build/Cesium/Cesium.js"></script>
+    <!-- CSS is imported via TypeScript entry point (Vite handles bundling) -->
 </head>
 <body>
     <div id="app">
@@ -26,7 +19,7 @@
                 <button class="panel-close-btn" title="Close Panel">×</button>
             </div>
             
-            <div class="panel-content">>
+            <div class="panel-content">
                 <!-- Session Management -->
                 <div class="section">
                     <h3>Session</h3>
@@ -263,13 +256,57 @@
             </div>
         </div>
         
+        <!-- Procedures Panel -->
+        <div id="procedurePanel" class="panel panel-bottom-right panel-toggleable" data-panel-id="procedure" style="display: none;">
+            <div class="panel-header">
+                <h2>Procedures <span id="procedureCount" class="count">0</span></h2>
+                <button class="panel-close-btn" title="Close Panel">×</button>
+            </div>
+
+            <div class="panel-content">
+                <!-- Airport selector -->
+                <div class="section">
+                    <h3>Airport</h3>
+                    <div class="form-group" style="display: flex; gap: 8px;">
+                        <select id="procedureAirportSelect" class="form-control" style="flex: 1;">
+                            <option value="">-- Select airport --</option>
+                        </select>
+                        <button id="loadProceduresBtn" class="btn btn-primary">Load</button>
+                    </div>
+                </div>
+
+                <!-- Quick toggles -->
+                <div class="section">
+                    <div class="form-group" style="display: flex; gap: 6px;">
+                        <button id="showAllSids" class="btn btn-small" style="flex: 1;">All SIDs</button>
+                        <button id="showAllStars" class="btn btn-small" style="flex: 1;">All STARs</button>
+                        <button id="hideAllProcedures" class="btn btn-small" style="flex: 1;">Hide All</button>
+                    </div>
+                </div>
+
+                <!-- Procedure tree -->
+                <div class="section">
+                    <div id="procedureTree" class="procedure-tree">
+                        <div class="empty-state">Select an airport and click Load</div>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="section">
+                    <div class="stats">
+                        <div>Visible: <span id="procedureVisibleCount">0</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Info Panel -->
         <div id="infoPanel" class="info-panel">
             <div id="infoContent"></div>
         </div>
     </div>
     
-    <!-- Application Scripts -->
-    <script type="module" src="/static/js/app.js"></script>
+    <!-- Application Entry Point (Vite) -->
+    <script type="module" src="./src/app.ts"></script>
 </body>
 </html>

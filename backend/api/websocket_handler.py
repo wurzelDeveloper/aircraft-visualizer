@@ -13,7 +13,6 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pathlib import Path
 
 from backend.api.websocket_manager import ConnectionManager
-from backend.data.openaip_loader import OpenAIPLoader
 from backend.data.trajectory_loader import TrajectoryLoader
 from backend.models import ClientCommand, WebSocketMessage, AircraftPosition
 
@@ -22,25 +21,25 @@ logger = logging.getLogger(__name__)
 
 class WebSocketHandler:
     """Handles WebSocket message processing."""
-    
+
     def __init__(
-        self, 
+        self,
         connection_manager: ConnectionManager,
-        openaip_loader: OpenAIPLoader,
+        data_loader: Any,
         trajectory_loader: TrajectoryLoader,
         config: Dict[str, Any]
     ) -> None:
         """
         Initialize WebSocket handler.
-        
+
         Args:
             connection_manager: Connection manager instance
-            openaip_loader: OpenAIP data loader instance
+            data_loader: Data loader instance (OpenAIPLoader or AixmLoader)
             trajectory_loader: Trajectory data loader instance
             config: Application configuration
         """
         self.manager = connection_manager
-        self.openaip_loader = openaip_loader
+        self.data_loader = data_loader
         self.trajectory_loader = trajectory_loader
         self.config = config
         self.active_playbacks: Dict[str, asyncio.Task] = {}
@@ -84,23 +83,29 @@ class WebSocketHandler:
             client_id: Client identifier
         """
         try:
+            # Determine data source
+            data_source = self.config.get('data_source', 'openaip')
+
             # Send configuration
-            config_msg = WebSocketMessage(
-                type="config",
-                data={
-                    "cesium_token": self.config.get('cesium', {}).get('token', ''),
-                    "dark_mode": self.config.get('cesium', {}).get('dark_mode', False),
-                    "default_camera": self.config.get('visualization', {}).get('default_camera', {}),
-                    "visualization_settings": self.config.get('visualization', {}),
-                    "airspace_name_filter": self.config.get('openaip', {}).get('airspace_name_filter', []),
-                    "kml_layers": self.config.get('kml_layers', {}).get('layers', [])
-                }
-            )
+            config_data = {
+                "cesium_token": self.config.get('cesium', {}).get('token', ''),
+                "dark_mode": self.config.get('cesium', {}).get('dark_mode', False),
+                "default_camera": self.config.get('visualization', {}).get('default_camera', {}),
+                "visualization_settings": self.config.get('visualization', {}),
+                "airspace_name_filter": self.config.get('openaip', {}).get('airspace_name_filter', []),
+                "kml_layers": self.config.get('kml_layers', {}).get('layers', []),
+                "data_source": data_source,
+            }
+            # Include airports with procedures if using AIXM
+            if data_source == 'aixm' and hasattr(self.data_loader, 'get_airports_with_procedures'):
+                config_data["airports_with_procedures"] = self.data_loader.get_airports_with_procedures()
+
+            config_msg = WebSocketMessage(type="config", data=config_data)
             await self.manager.send_personal_message(config_msg.model_dump(), client_id)
-            
-            # Load and send OpenAIP data
+
+            # Load and send airspace data
             countries = self.config.get('openaip', {}).get('countries', ['de'])
-            airspace_data = self.openaip_loader.load_all(countries)
+            airspace_data = self.data_loader.load_all(countries)
             
             for data_type, data in airspace_data.items():
                 msg = WebSocketMessage(
@@ -430,6 +435,52 @@ class WebSocketHandler:
             logger.error(f"Error listing trajectories: {e}")
             await self.send_error(client_id, f"Error listing trajectories: {str(e)}")
     
+    async def handle_get_procedures(self, params: Dict[str, Any], client_id: str) -> None:
+        """Handle get_procedures command. Sends procedures for a given airport."""
+        try:
+            airport_icao = params.get('airport_icao')
+            if not airport_icao:
+                await self.send_error(client_id, "Missing airport_icao parameter")
+                return
+
+            if not hasattr(self.data_loader, 'get_procedures_for_airport'):
+                await self.send_error(client_id, "Procedures not available with current data source")
+                return
+
+            procedures = self.data_loader.get_procedures_for_airport(airport_icao)
+            msg = WebSocketMessage(
+                type="procedures",
+                data={"airport_icao": airport_icao, "procedures": procedures}
+            )
+            await self.manager.send_personal_message(msg.model_dump(), client_id)
+
+        except Exception as e:
+            logger.error(f"Error getting procedures: {e}")
+            await self.send_error(client_id, f"Error getting procedures: {str(e)}")
+
+    async def handle_get_runways(self, params: Dict[str, Any], client_id: str) -> None:
+        """Handle get_runways command. Sends runways for a given airport."""
+        try:
+            airport_icao = params.get('airport_icao')
+            if not airport_icao:
+                await self.send_error(client_id, "Missing airport_icao parameter")
+                return
+
+            if not hasattr(self.data_loader, 'get_runways_for_airport'):
+                await self.send_error(client_id, "Runway data not available with current data source")
+                return
+
+            runways = self.data_loader.get_runways_for_airport(airport_icao)
+            msg = WebSocketMessage(
+                type="runways",
+                data={"airport_icao": airport_icao, "runways": runways}
+            )
+            await self.manager.send_personal_message(msg.model_dump(), client_id)
+
+        except Exception as e:
+            logger.error(f"Error getting runways: {e}")
+            await self.send_error(client_id, f"Error getting runways: {str(e)}")
+
     async def send_error(self, client_id: str, error_message: str) -> None:
         """
         Send error message to client.
