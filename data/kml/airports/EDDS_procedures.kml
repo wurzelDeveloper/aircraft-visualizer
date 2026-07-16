@@ -1,0 +1,701 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+	<Document>
+		<name>EDDS - STUTTGART</name>
+		<CascadingStyle id="__managed_style_58DD19BED43C3D193EB8">
+			<styleUrl>https://earth.google.com/balloon_components/base/1.1.0.0/none_template.kml#main</styleUrl>
+			<Style>
+				<IconStyle>
+					<scale>1.2</scale>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ffbc47ab</color>
+					<width>3.6</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_4544EAD7CC3C3D193EB8">
+			<styleUrl>https://earth.google.com/balloon_components/base/1.1.0.0/none_template.kml#main</styleUrl>
+			<Style>
+				<IconStyle>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ffbc47ab</color>
+					<width>2.4</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_1C36E1AF673C3D193EB8">
+			<styleUrl>https://earth.google.com/balloon_components/base/1.1.0.0/none_template.kml#main</styleUrl>
+			<Style>
+				<IconStyle>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ff2dc0fb</color>
+					<width>3.2</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_55A912BBED3C3D193EB6">
+			<Style>
+				<IconStyle>
+					<scale>1.2</scale>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ff2dc0fb</color>
+					<width>6</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<StyleMap id="__managed_style_02D26BF71E3C3D193EB8">
+			<Pair>
+				<key>normal</key>
+				<styleUrl>#__managed_style_1C36E1AF673C3D193EB8</styleUrl>
+			</Pair>
+			<Pair>
+				<key>highlight</key>
+				<styleUrl>#__managed_style_26AC07DA933C3D193EB8</styleUrl>
+			</Pair>
+		</StyleMap>
+		<CascadingStyle id="__managed_style_1AA50B8C193C3D193EB6">
+			<Style>
+				<IconStyle>
+					<scale>0.75</scale>
+					<Icon>
+						<href>data:image/png;base64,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</href>
+					</Icon>
+				</IconStyle>
+				<LabelStyle>
+					<color>ff2128e6</color>
+				</LabelStyle>
+				<LineStyle>
+					<width>0.8</width>
+				</LineStyle>
+				<PolyStyle>
+			</PolyStyle>
+				<BalloonStyle>
+			</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_472944851A3C3D193EB6">
+			<Style>
+				<IconStyle>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ff2dc0fb</color>
+					<width>4</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_B7C020D2763C3D193EB7">
+			<Style>
+				<IconStyle>
+					<scale>1.2</scale>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>fff5a542</color>
+					<width>4.8</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<StyleMap id="__managed_style_9F878C06683C3D193EB7">
+			<Pair>
+				<key>normal</key>
+				<styleUrl>#__managed_style_A4A86F048C3C3D193EB7</styleUrl>
+			</Pair>
+			<Pair>
+				<key>highlight</key>
+				<styleUrl>#__managed_style_B7C020D2763C3D193EB7</styleUrl>
+			</Pair>
+		</StyleMap>
+		<CascadingStyle id="__managed_style_26AC07DA933C3D193EB8">
+			<styleUrl>https://earth.google.com/balloon_components/base/1.1.0.0/none_template.kml#main</styleUrl>
+			<Style>
+				<IconStyle>
+					<scale>1.2</scale>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ff2dc0fb</color>
+					<width>4.8</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_7C20D30CC23C3D193EB7">
+			<Style>
+				<IconStyle>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ff007cf5</color>
+					<width>2.4</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_591D06F7963C3D193EB7">
+			<Style>
+				<IconStyle>
+					<scale>1.2</scale>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ffbc47ab</color>
+					<width>3.6</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_82CD37984B3C3D193EB7">
+			<Style>
+				<IconStyle>
+					<scale>1.2</scale>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ff007cf5</color>
+					<width>3.6</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_4C7CFB493D3C3D193EB7">
+			<Style>
+				<IconStyle>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ffbc47ab</color>
+					<width>2.4</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<StyleMap id="__managed_style_361E90BF933C3D193EB7">
+			<Pair>
+				<key>normal</key>
+				<styleUrl>#__managed_style_4C7CFB493D3C3D193EB7</styleUrl>
+			</Pair>
+			<Pair>
+				<key>highlight</key>
+				<styleUrl>#__managed_style_591D06F7963C3D193EB7</styleUrl>
+			</Pair>
+		</StyleMap>
+		<StyleMap id="__managed_style_3FF5B3560F3C3D193EB8">
+			<Pair>
+				<key>normal</key>
+				<styleUrl>#__managed_style_4544EAD7CC3C3D193EB8</styleUrl>
+			</Pair>
+			<Pair>
+				<key>highlight</key>
+				<styleUrl>#__managed_style_58DD19BED43C3D193EB8</styleUrl>
+			</Pair>
+		</StyleMap>
+		<CascadingStyle id="__managed_style_2DD252D69B3C3D193EB7">
+			<Style>
+				<IconStyle>
+					<scale>1.2</scale>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ffbc47ab</color>
+					<width>3.6</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>00ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_1F41A643C53C3D193EB7">
+			<Style>
+				<IconStyle>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>ffbc47ab</color>
+					<width>2.4</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>00ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<CascadingStyle id="__managed_style_A4A86F048C3C3D193EB7">
+			<Style>
+				<IconStyle>
+					<Icon>
+						<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+					</Icon>
+					<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels" />
+				</IconStyle>
+				<LabelStyle>
+			</LabelStyle>
+				<LineStyle>
+					<color>fff5a542</color>
+					<width>3.2</width>
+				</LineStyle>
+				<PolyStyle>
+					<color>40ffffff</color>
+				</PolyStyle>
+				<BalloonStyle>
+					<displayMode>hide</displayMode>
+				</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<StyleMap id="__managed_style_66C4701D5F3C3D193EB7">
+			<Pair>
+				<key>normal</key>
+				<styleUrl>#__managed_style_7C20D30CC23C3D193EB7</styleUrl>
+			</Pair>
+			<Pair>
+				<key>highlight</key>
+				<styleUrl>#__managed_style_82CD37984B3C3D193EB7</styleUrl>
+			</Pair>
+		</StyleMap>
+		<StyleMap id="__managed_style_3A4255B4713C3D193EB6">
+			<Pair>
+				<key>normal</key>
+				<styleUrl>#__managed_style_472944851A3C3D193EB6</styleUrl>
+			</Pair>
+			<Pair>
+				<key>highlight</key>
+				<styleUrl>#__managed_style_55A912BBED3C3D193EB6</styleUrl>
+			</Pair>
+		</StyleMap>
+		<StyleMap id="__managed_style_0EFA5692EF3C3D193EB7">
+			<Pair>
+				<key>normal</key>
+				<styleUrl>#__managed_style_1F41A643C53C3D193EB7</styleUrl>
+			</Pair>
+			<Pair>
+				<key>highlight</key>
+				<styleUrl>#__managed_style_2DD252D69B3C3D193EB7</styleUrl>
+			</Pair>
+		</StyleMap>
+		<CascadingStyle id="__managed_style_2B4F77ED253C3D193EB6">
+			<Style>
+				<IconStyle>
+					<scale>0.9</scale>
+					<Icon>
+						<href>data:image/png;base64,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</href>
+					</Icon>
+				</IconStyle>
+				<LabelStyle>
+					<color>ff2128e6</color>
+				</LabelStyle>
+				<LineStyle>
+					<width>1.2</width>
+				</LineStyle>
+				<PolyStyle>
+			</PolyStyle>
+				<BalloonStyle>
+			</BalloonStyle>
+			</Style>
+		</CascadingStyle>
+		<StyleMap id="__managed_style_033F8532C73C3D193EB6">
+			<Pair>
+				<key>normal</key>
+				<styleUrl>#__managed_style_1AA50B8C193C3D193EB6</styleUrl>
+			</Pair>
+			<Pair>
+				<key>highlight</key>
+				<styleUrl>#__managed_style_2B4F77ED253C3D193EB6</styleUrl>
+			</Pair>
+		</StyleMap>
+		<Folder id="EFC8669CE753C13F864AE">
+			<name>EDDS - STUTTGART</name>
+			<Folder id="0B47E650A33C23568144">
+				<name>Reporting Points</name>
+				<styleUrl>#__managed_style_3A4255B4713C3D193EB6</styleUrl>
+				<Placemark id="F02E33A0FE53C13F864AE">
+					<name>WHISKEY</name>
+					<description>ICAO: EDDS&lt;br&gt;
+                Airport: STUTTGART&lt;br&gt;
+                Compulsory: Yes</description>
+					<styleUrl>#__managed_style_033F8532C73C3D193EB6</styleUrl>
+					<Point>
+						<coordinates>9.068333333333333,48.72666666666667,0</coordinates>
+					</Point>
+				</Placemark>
+				<Placemark id="F1DEDAA76393C13F864AE">
+					<name>ECHO</name>
+					<description>ICAO: EDDS&lt;br&gt;
+                Airport: STUTTGART&lt;br&gt;
+                Compulsory: Yes</description>
+					<styleUrl>#__managed_style_033F8532C73C3D193EB6</styleUrl>
+					<Point>
+						<coordinates>9.198333333333334,48.76333333333335,0</coordinates>
+					</Point>
+				</Placemark>
+				<Placemark id="F2BF957B4123C13F864AE">
+					<name>OSCAR</name>
+					<description>ICAO: EDDS&lt;br&gt;
+                Airport: STUTTGART&lt;br&gt;
+                Compulsory: Yes</description>
+					<styleUrl>#__managed_style_033F8532C73C3D193EB6</styleUrl>
+					<Point>
+						<coordinates>9.331666666666667,48.62666666666667,0</coordinates>
+					</Point>
+				</Placemark>
+				<Placemark id="F33313D9C633C13F864AE">
+					<name>SIERRA</name>
+					<description>ICAO: EDDS&lt;br&gt;
+                Airport: STUTTGART&lt;br&gt;
+                Compulsory: Yes</description>
+					<styleUrl>#__managed_style_033F8532C73C3D193EB6</styleUrl>
+					<Point>
+						<coordinates>9.231666666666667,48.61333333333334,0</coordinates>
+					</Point>
+				</Placemark>
+				<Placemark id="F4A511FE3893C13F864AE">
+					<name>LIMA</name>
+					<description>ICAO: EDDS&lt;br&gt;
+                Airport: STUTTGART&lt;br&gt;
+                Compulsory: Yes</description>
+					<styleUrl>#__managed_style_033F8532C73C3D193EB6</styleUrl>
+					<Point>
+						<coordinates>9.143333333333333,48.61166666666666,0</coordinates>
+					</Point>
+				</Placemark>
+			</Folder>
+			<Folder id="054F3238023C2356CCF1">
+				<name>Procedures</name>
+				<styleUrl>#__managed_style_3A4255B4713C3D193EB6</styleUrl>
+				<Placemark id="0EDFF54B953C2359CEA8">
+					<name>EDDS_E_RWY25</name>
+					<LookAt>
+						<longitude>9.16898963213489</longitude>
+						<latitude>48.69471303664933</latitude>
+						<altitude>6.106612741474393e-05</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>39601.43393362191</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_361E90BF933C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.200081482549967,48.76397154869795,0 9.197667731100472,48.7455179083241,0 9.19963043602028,48.74185264435196,0 9.203145258003785,48.73883441627432,0 9.204453098380402,48.73710963667014,0 9.205761133153516,48.73371388130454,0 9.207150556399412,48.73112667045451,0 9.207641027387917,48.72929402923187,0 9.20829491329024,48.72697627539717,0 9.209765609076934,48.72535927912381,0 9.213602068250879,48.72315371477909,0 9.216297996766606,48.72035089380497,0 9.218258479434914,48.71889555814065,0 9.220870142484577,48.7173893509402,0 9.222748773858759,48.71539497018041,0 9.233208731432793,48.699712244312,0 9.234614990911538,48.69725369101201,0 9.235025141653068,48.69590876802333,0 9.234724425491796,48.69453389255021,0 9.233758208308753,48.69330078057105,0 9.232362691569186,48.69243619895846,0 9.230430521344291,48.69169917106842,0 9.228225579608495,48.69105630744394,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+				<Placemark id="0C3D5A18CD3C235AACA1">
+					<name>EDDS_W_RWY07</name>
+					<LookAt>
+						<longitude>9.1627639378361</longitude>
+						<latitude>48.69861468000224</latitude>
+						<altitude>0.0001047193476932939</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>39601.43388996896</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_361E90BF933C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.066714133027414,48.72533506779777,0 9.074543780738232,48.71949166585895,0 9.08351778878534,48.71457682715643,0 9.088996999905959,48.71242884690001,0 9.094931330834996,48.71098316604456,0 9.111503408843067,48.70784296262855,0 9.118388020516798,48.70701765658843,0 9.124199431185787,48.70695903929752,0 9.13045786293015,48.70772627710021,0 9.135375315314979,48.70819817712838,0 9.139560872422464,48.7076601609585,0 9.142590807353759,48.70728839751199,0 9.153697640977219,48.70594357833497,0 9.161745371268111,48.7050129597142,0 9.168710051077444,48.70390268516385,0 9.174255083970435,48.70219676387224,0 9.177494951457867,48.70010950743151,0 9.185651187173304,48.69442425207031,0 9.194711870185499,48.68843893873618,0 9.196379785424583,48.68735014194012,0 9.198496885712741,48.68683482728483,0 9.201059680992273,48.68631913524318,0 9.203586917242026,48.68640422511589,0 9.205968638072564,48.68683778668569,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+				<Placemark id="0638A52BE33C235B2B6B">
+					<name>EDDS_E_RWY07</name>
+					<LookAt>
+						<longitude>9.1627639378361</longitude>
+						<latitude>48.69861468000224</latitude>
+						<altitude>0.0001047193476932939</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>39601.43388996896</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_361E90BF933C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.200209752604424,48.76368204009647,0 9.190883787466444,48.69549737163336,0 9.190744486335733,48.69402176852866,0 9.19098835020745,48.69255817081617,0 9.191387370975777,48.69121166158316,0 9.192584446715751,48.68985049283545,0 9.194309585422417,48.6887081980484,0 9.196291992127509,48.68738822778505,0 9.198471221928104,48.68682516124189,0 9.201064939950204,48.68630113540412,0 9.203599488626619,48.68640268258796,0 9.205985693185227,48.68683503603771,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+				<Placemark id="0A14338DB33C236091F9">
+					<name>EDDS_RWY07_O</name>
+					<LookAt>
+						<longitude>9.237658410007496</longitude>
+						<latitude>48.68134745923987</latitude>
+						<altitude>0.0001173097184392624</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>6805.968545358654</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_66C4701D5F3C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.333629326499944,48.62759804008766,0 9.278799735015642,48.6501812557708,0 9.270769055547003,48.65623973303059,0 9.262943043590244,48.66318210369722,0 9.256866524801959,48.67046406071282,0 9.251557279470683,48.6777990869162,0 9.244957102724422,48.69119950467592,0 9.24398633103243,48.69231301745519,0 9.242299999541903,48.69303855163134,0 9.240230294611463,48.69327484379911,0 9.237502633084295,48.69283844979022,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+				<Placemark id="00E86ADF443C2362BAA3">
+					<name>EDDS_RWY25_L</name>
+					<LookAt>
+						<longitude>9.188675894006364</longitude>
+						<latitude>48.68210780162193</latitude>
+						<altitude>-7.073241992117119e-10</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>15572.95261341049</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_66C4701D5F3C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.143345102907057,48.61175379891579,0 9.178432954025066,48.66208662810456,0 9.19300634431055,48.6804623681086,0 9.194635207542046,48.68196426365844,0 9.196373541554681,48.68327850277244,0 9.198515046083948,48.68434315394683,0 9.200858183712953,48.68522475711221,0 9.203251808996294,48.68605640593346,0 9.205693614375129,48.68681216782798,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+				<Placemark id="0C0A3914DC3C236472BF">
+					<name>EDDS_S_RWY07</name>
+					<LookAt>
+						<longitude>9.212534930895938</longitude>
+						<latitude>48.65069994193827</latitude>
+						<altitude>-7.073241992117119e-10</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>26362.2864427549</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_361E90BF933C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.231514052075669,48.61337339643469,0 9.228352645932159,48.62480953379774,0 9.22775151559579,48.63008724660398,0 9.22805376664342,48.63337320552333,0 9.228958770489463,48.63655946060985,0 9.231069568198684,48.64024335113355,0 9.23287940441284,48.64422595209808,0 9.233785298739232,48.64830825443255,0 9.234238989822195,48.65189276992791,0 9.233637989909658,48.65637363561159,0 9.23152892992708,48.65965989114155,0 9.228213365913101,48.66234884402421,0 9.224897191850829,48.66404197734003,0 9.22079612298141,48.66507017032956,0 9.21621190700133,48.66580005092169,0 9.211716455326338,48.66600035295014,0 9.207134570134501,48.66622900132355,0 9.202552648376374,48.6668857591235,0 9.199180926434726,48.66785648253421,0 9.19762466712077,48.66859880078323,0 9.196543855777566,48.6694553507846,0 9.195462975326084,48.67051176411187,0 9.194554964310726,48.67159673120383,0 9.193906293484952,48.67271026599239,0 9.193629122461481,48.67384534944955,0 9.193559831995355,48.67565124861759,0 9.193645858423496,48.67770709391226,0 9.194380411681415,48.67984864991826,0 9.195977135270004,48.68175561271703,0 9.197925258091583,48.6836464715487,0 9.200433005113384,48.68510279918924,0 9.203070642316595,48.68598801694841,0 9.205669570038326,48.68680015520971,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+				<Placemark id="02A78DF8823C2366DBC7">
+					<name>EDDS_RWY07_E</name>
+					<LookAt>
+						<longitude>9.1627639378361</longitude>
+						<latitude>48.69861468000224</latitude>
+						<altitude>0.0001047193476932939</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>39601.43388996896</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_66C4701D5F3C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.19730835170399,48.76348387869425,0 9.188897795141951,48.69577081965902,0 9.189094153600223,48.69381338655919,0 9.189688519074801,48.69226189384719,0 9.190958086222151,48.69094224260939,0 9.192584446715751,48.68985049283545,0 9.194309585422417,48.6887081980484,0 9.196291992127509,48.68738822778505,0 9.198471221928104,48.68682516124189,0 9.201064939950204,48.68630113540412,0 9.203599488626619,48.68640268258796,0 9.205985693185227,48.68683503603771,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+				<Placemark id="0D62270AD63C2367C13C">
+					<name>EDDS_RWY25_E</name>
+					<LookAt>
+						<longitude>9.16898963213489</longitude>
+						<latitude>48.69471303664933</latitude>
+						<altitude>6.106612741474393e-05</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>39601.43393362191</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_66C4701D5F3C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.197302743092354,48.76347918998098,0 9.200360225337839,48.747915017777,0 9.202064928808982,48.74437779379355,0 9.204713234875726,48.74187549152581,0 9.207183479506313,48.73984307471034,0 9.208772412848255,48.73768977558753,0 9.21000869493162,48.73390675851228,0 9.212479836934225,48.73024026050058,0 9.214244754193004,48.72733028061388,0 9.216009362108572,48.72517689728021,0 9.219890883597557,48.72203409236639,0 9.223350434124649,48.71999467341678,0 9.224938246423591,48.71861602185252,0 9.22894893131213,48.71249467852338,0 9.23697280013716,48.69793861126593,0 9.237067104129675,48.69569381114846,0 9.236216973962172,48.69411414661159,0 9.234768749303157,48.69286703800109,0 9.232627996135044,48.69203561100577,0 9.230581731111018,48.69145356557582,0 9.228225579608495,48.69105630744394,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+				<Placemark id="0141792B413C236C5251">
+					<name>EDDS_RWY07_W</name>
+					<LookAt>
+						<longitude>9.1627639378361</longitude>
+						<latitude>48.69861468000224</latitude>
+						<altitude>0.0001047193476932939</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>39601.43388996896</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_66C4701D5F3C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.071135918565016,48.72818602868719,0 9.078921715271427,48.72286729770531,0 9.08475992226953,48.71892373680502,0 9.090736294236839,48.715942851494,0 9.098004557862659,48.71434385455554,0 9.103958353784893,48.71289256012459,0 9.109820460189709,48.71198500986429,0 9.116689857407447,48.71059325960407,0 9.121544347703914,48.71004796734555,0 9.127498601793354,48.71040892779908,0 9.132079034405434,48.71077007116948,0 9.138217012750722,48.71113036433391,0 9.143610997412011,48.71072057158813,0 9.153006404928938,48.70933644959778,0 9.160576714214661,48.70826421640461,0 9.169296244938456,48.70723567017439,0 9.17509707647929,48.7053647038504,0 9.179381076253634,48.70320353383312,0 9.186371486862019,48.69556884084636,0 9.190499105268927,48.69116929475923,0 9.194711870185499,48.68843893873618,0 9.196379785424583,48.68735014194012,0 9.198496885712741,48.68683482728483,0 9.201059680992273,48.68631913524318,0 9.203586917242026,48.68640422511589,0 9.205968638072564,48.68683778668569,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+			</Folder>
+			<Folder id="01A53DA34C3C2356FD68">
+				<name>Runways</name>
+				<open>1</open>
+				<styleUrl>#__managed_style_3A4255B4713C3D193EB6</styleUrl>
+				<Placemark id="0D44B704403C2355E3EC">
+					<name>EDDS_RWY07_25</name>
+					<LookAt>
+						<longitude>9.241851134389115</longitude>
+						<latitude>48.69366857675965</latitude>
+						<altitude>0</altitude>
+						<heading>0</heading>
+						<tilt>0</tilt>
+						<fovy>30.00037628318435</fovy>
+						<range>1054.723853752889</range>
+						<altitudeMode>absolute</altitudeMode>
+					</LookAt>
+					<styleUrl>#__managed_style_9F878C06683C3D193EB7</styleUrl>
+					<LineString>
+						<coordinates>
+						9.199489589335705,48.68559993864536,0 9.244446297795188,48.69413862987503,0 
+					</coordinates>
+					</LineString>
+				</Placemark>
+			</Folder>
+		</Folder>
+	</Document>
+</kml>
